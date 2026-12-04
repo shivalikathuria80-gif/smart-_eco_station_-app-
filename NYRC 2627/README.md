@@ -6,7 +6,7 @@ Sketches that talk to the same Firebase database as the website
 | Folder | Board | Job |
 |---|---|---|
 | `EcoStation_Main/` | ESP32 DevKit | **The one we use.** RFID, SG90 servo, 2 bin ultrasonics, 1 ultrasonic "eyes" above the flap, moisture sensor (wet/dry), LCD, Wi-Fi → Firebase. Powered from the computer's USB. Wiring: [WIRING.md](WIRING.md) |
-| `Backup_Camera/` | | Old ESP32-CAM build, kept only as a backup. Not needed. See [Backup_Camera/README.md](Backup_Camera/README.md) |
+| `Backup_Camera/` | ESP32-CAM | Camera sketches. The current live-feed sketch for the GC2145 camera is in `project-files/sketches/Backup_Camera/`. See [Backup_Camera/README.md](Backup_Camera/README.md) |
 
 ## Wiring (ESP32 DevKit)
 

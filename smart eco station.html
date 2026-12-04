@@ -501,11 +501,11 @@
     <!-- PAGE 4: EXPANDED ABOUT PAGE -->
     <div id="about" class="page">
       <h1 class="page-title reveal d1">How the <strong>Eco-Station</strong> works</h1>
-      <p class="page-sub reveal d2">One ESP32, an RFID reader, an ultrasonic &ldquo;eyes&rdquo; sensor, a moisture sensor, a servo-driven sorting flap and real-time cloud sync, working together to sort waste into wet and dry automatically and reward the people who recycle.</p>
+      <p class="page-sub reveal d2">One ESP32 brain, an RFID reader, an ultrasonic &ldquo;eyes&rdquo; sensor, a moisture sensor, an ESP32-CAM live view, a metal-gear servo on an acrylic sorting flap, servo compactors and real-time cloud sync, working together to sort waste into wet, dry and metal and reward the people who recycle.</p>
 
       <!-- ANIMATED PIPELINE (synced with the workflow cards below) -->
       <section class="hero-panel about-hero reveal d3" aria-labelledby="flowCaption">
-        <svg class="flow-svg" id="flowSvg" viewBox="0 0 800 300" role="img" aria-label="Animated diagram: an RFID card starts a session, the waste is placed on the flap and the ultrasonic eyes sensor sees it, the moisture sensor decides wet or dry, the servo flap routes it to the wet or dry bin, and points sync to the cloud.">
+        <svg class="flow-svg" id="flowSvg" viewBox="0 0 800 300" role="img" aria-label="Animated diagram: an RFID card starts a session, the waste drops onto the flap and the ultrasonic eyes sensor sees it, the moisture sensor decides wet or dry while the ESP32-CAM watches, the metal-gear servo tips the flap into the wet or dry bin, and points sync to the cloud.">
           <!-- wires -->
           <path class="wire" id="w1" d="M120 150 H196"/>
           <path class="wire" id="w2" d="M266 150 H385"/>
@@ -543,7 +543,7 @@
             <circle class="probe-glow" cx="410" cy="146" r="7" fill="#38bdf8" fill-opacity="0.35"/>
             <circle class="probe-glow" cx="430" cy="146" r="7" fill="#38bdf8" fill-opacity="0.35"/>
             <text class="verdict" id="verdict" x="420" y="72" text-anchor="middle" fill="#34d399">DRY</text>
-            <text class="lbl" x="420" y="215" text-anchor="middle">Moisture sensor</text>
+            <text class="lbl" x="420" y="215" text-anchor="middle">Moisture + camera</text>
           </g>
 
           <!-- 4 servo flap + bins -->
@@ -577,18 +577,18 @@
       <!-- SYSTEM METRICS OVERVIEW -->
       <div class="metrics-container">
         <div class="metric-card sr"><h3 data-count="10" data-suffix=" pts">10 pts</h3><p>Reward per sorted item</p></div>
-        <div class="metric-card sr"><h3>&lt; 2s</h3><p>Wet / dry moisture check</p></div>
-        <div class="metric-card sr"><h3 data-count="100" data-suffix="%">100%</h3><p>Automated cloud sync</p></div>
-        <div class="metric-card sr"><h3>0</h3><p>Manual sorting needed</p></div>
+        <div class="metric-card sr"><h3 data-count="15" data-suffix=" pts">15 pts</h3><p>Reward per metal can</p></div>
+        <div class="metric-card sr"><h3 data-count="3">3</h3><p>Waste streams: wet, dry, metal</p></div>
+        <div class="metric-card sr"><h3 data-count="70" data-suffix="%">70%</h3><p>Fill level that starts the compactor</p></div>
       </div>
 
       <!-- WORKFLOW STEP-BY-STEP -->
       <h2 class="section-title sr"><i class="fa-solid fa-gears" aria-hidden="true"></i> End-to-end sorting workflow</h2>
       <div class="workflow-steps" id="flowSteps">
         <button type="button" class="step-card sr" data-goto="1"><div class="step-num">01</div><h4>RFID authentication</h4><p>User taps their RFID card on the RC522 reader. The ESP32 checks the card on Firebase and the LCD greets them and asks them to put their waste on the flap.</p></button>
-        <button type="button" class="step-card sr" data-goto="2"><div class="step-num">02</div><h4>Deposit &amp; detection</h4><p>An ultrasonic sensor above the flap acts as the station's &ldquo;eyes&rdquo;. When the distance to the flap gets shorter, it knows a real item has been placed.</p></button>
-        <button type="button" class="step-card sr" data-goto="3"><div class="step-num">03</div><h4>Moisture check</h4><p>The moisture sensor's probes touch the item. If the reading drops well below the dry-flap value, it's Wet/Organic; otherwise it's Dry/Recyclable.</p></button>
-        <button type="button" class="step-card sr" data-goto="4"><div class="step-num">04</div><h4>Mechanical routing</h4><p>The ESP32 sweeps the SG90 servo slowly so the flap tips left or right and the item falls into the wet or dry bin.</p></button>
+        <button type="button" class="step-card sr" data-goto="2"><div class="step-num">02</div><h4>Deposit &amp; detection</h4><p>The item drops through the opening in the roof onto the flap. An ultrasonic sensor acts as the station's &ldquo;eyes&rdquo;: when its distance reading gets shorter, it knows a real item has arrived.</p></button>
+        <button type="button" class="step-card sr" data-goto="3"><div class="step-num">03</div><h4>Wet, dry or metal</h4><p>The moisture sensor's probes touch the item: a big drop from the dry-flap value means Wet/Organic, otherwise Dry/Recyclable. An ESP32-CAM watches the flap live, mainly to keep an eye on dry waste, and an inductive sensor spots metal.</p></button>
+        <button type="button" class="step-card sr" data-goto="4"><div class="step-num">04</div><h4>Mechanical routing</h4><p>A metal-gear servo (MG996R class) tips the 3&nbsp;mm acrylic flap left or right so the item falls into the wet or dry bin. Metal stays on the level flap and goes into the side metal tray instead.</p></button>
         <button type="button" class="step-card sr" data-goto="5"><div class="step-num">05</div><h4>Cloud auto-awarding</h4><p>A secure HTTPS request atomically adds the points on Firebase, reflecting live points instantly across all web clients.</p></button>
       </div>
 
@@ -600,17 +600,20 @@
           <div class="module-icon" style="background:#38bdf822; color:#38bdf8;"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
           <h3>Single-Board Hardware Architecture</h3>
           <p>
-            One ESP32 DevKit, powered straight from a computer's USB port, runs the whole station:
+            One ESP32 DevKit, powered from a computer's USB port, is the brain of the whole station:
           </p>
           <ul>
-            <li><strong>Control:</strong> RFID reader (SPI), LCD (I2C), SG90 servo flap (PWM) and Wi-Fi requests to Firebase.</li>
-            <li><strong>Sensing:</strong> an ultrasonic &ldquo;eyes&rdquo; sensor over the flap, a moisture sensor that decides wet or dry, and two ultrasonics that measure how full each bin is.</li>
+            <li><strong>Control:</strong> RC522 RFID reader (SPI), 16&times;2 I2C LCD, the metal-gear flap servo and Wi-Fi requests to Firebase.</li>
+            <li><strong>Sensing:</strong> an ultrasonic &ldquo;eyes&rdquo; sensor at the drop opening, a moisture sensor that decides wet or dry, an inductive metal sensor, and two ultrasonics that measure how full each bin is.</li>
+            <li><strong>Camera:</strong> an ESP32-CAM gives a live view of the flap, mainly to watch dry waste.</li>
+            <li><strong>Power:</strong> the servos run from their own 5&nbsp;V 5&nbsp;A supply, with a common ground to the ESP32.</li>
           </ul>
           <div class="tech-pill-list">
-            <span class="tech-pill">ESP32 30-Pin</span>
+            <span class="tech-pill">ESP32 DevKit</span>
+            <span class="tech-pill">ESP32-CAM</span>
             <span class="tech-pill">Moisture Sensor</span>
             <span class="tech-pill">HC-SR04 &times; 3</span>
-            <span class="tech-pill">SPI / I2C</span>
+            <span class="tech-pill">MG996R Servos</span>
           </div>
         </div>
 
@@ -623,11 +626,49 @@
           <ul>
             <li><strong>Card Access:</strong> The station only starts a sorting session after a valid RFID card is swiped.</li>
             <li><strong>Item Check:</strong> The ultrasonic eyes must see a real item on the flap before the servo moves or any points are given.</li>
+            <li><strong>Metal Check:</strong> Metal points are only given when the can breaks the IR beam in the side tray within the time limit.</li>
           </ul>
           <div class="tech-pill-list">
             <span class="tech-pill">RFID Access</span>
             <span class="tech-pill">Session Locking</span>
             <span class="tech-pill">Ultrasonic Check</span>
+            <span class="tech-pill">IR Drop Check</span>
+          </div>
+        </div>
+
+        <div class="module-card sr">
+          <div class="module-icon" style="background:#a78bfa22; color:#a78bfa;"><i class="fa-solid fa-recycle" aria-hidden="true"></i></div>
+          <h3>Metal Stream &amp; Servo Compactors</h3>
+          <p>
+            Beyond wet and dry, the station handles metal and keeps its bins from overflowing:
+          </p>
+          <ul>
+            <li><strong>Metal Tray:</strong> an inductive sensor under a spot on the flap detects cans. The flap stays level, the LCD asks the user to move the can to the side tray, and an IR beam confirms the drop for 15 points.</li>
+            <li><strong>Compactors:</strong> each bin has a big servo that swings a press plate down when the fill ultrasonic reads 70% full, then parks it upright again.</li>
+          </ul>
+          <div class="tech-pill-list">
+            <span class="tech-pill">Inductive Sensor</span>
+            <span class="tech-pill">IR Break-Beam</span>
+            <span class="tech-pill">Servo Compactors &times; 2</span>
+          </div>
+        </div>
+
+        <div class="module-card sr">
+          <div class="module-icon" style="background:#22d3ee22; color:#22d3ee;"><i class="fa-solid fa-cloud-sun" aria-hidden="true"></i></div>
+          <h3>Weather Box &amp; Build</h3>
+          <p>
+            A separate Arduino Uno runs a small weather box next to the station:
+          </p>
+          <ul>
+            <li><strong>Sensors:</strong> a DHT22 for temperature and humidity and an air-quality sensor, shown on a second 16&times;2 LCD.</li>
+            <li><strong>Solar:</strong> the solar panel on the roof shows how a street station could be powered. It is for display only.</li>
+            <li><strong>Build:</strong> the working model is made of cardboard, about 30 &times; 30 &times; 15&nbsp;cm.</li>
+          </ul>
+          <div class="tech-pill-list">
+            <span class="tech-pill">Arduino Uno</span>
+            <span class="tech-pill">DHT22</span>
+            <span class="tech-pill">Air Quality</span>
+            <span class="tech-pill">LCD 2</span>
           </div>
         </div>
 
@@ -635,7 +676,7 @@
           <div class="module-icon" style="background:#f59e0b22; color:#f59e0b;"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i></div>
           <h3>Realtime Web Infrastructure</h3>
           <p>
-            Zero page refreshes required. The dashboard updates live via web sockets:
+            Zero page refreshes required. The dashboard updates live through Firebase listeners:
           </p>
           <ul>
             <li><strong>Firebase REST API:</strong> ESP32 sends HTTPS requests over Wi-Fi (server-side increments for points, PATCH for bin levels).</li>
@@ -1232,9 +1273,9 @@
 
       const CAPTIONS = [
         '<strong>1 · RFID tap.</strong> The card is verified and the LCD asks for your waste.',
-        '<strong>2 · Detect.</strong> The item is placed on the flap and the ultrasonic eyes see it.',
-        '<strong>3 · Moisture check.</strong> The probes touch the item and the reading decides wet or dry.',
-        '<strong>4 · Route.</strong> The SG90 servo tilts the flap and the item falls into its bin.',
+        '<strong>2 · Detect.</strong> The item drops onto the flap and the ultrasonic eyes see it.',
+        '<strong>3 · Check.</strong> The moisture probes decide wet or dry while the ESP32-CAM watches the flap.',
+        '<strong>4 · Route.</strong> The metal-gear servo tips the acrylic flap and the item falls into its bin.',
         '<strong>5 · Reward.</strong> Points are added on Firebase and show up live on every screen.'
       ];
       let phase = 1, dry = true, playing = !reduced.matches, timer = 0;

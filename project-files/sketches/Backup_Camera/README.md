@@ -1,27 +1,16 @@
-# Camera backup (not part of the main build)
+# ESP32-CAM sketches
 
-The station runs **`EcoStation_Main`** (moisture sensor, no camera). Everything in
-this folder is a backup in case you ever want to go back to an ESP32-CAM.
-You don't need any of it for the competition build.
+The ESP32-CAM (GC2145 sensor, ribbon "RHYX M21-45") is back in the nationals build for
+**live monitoring of the flap**, mainly to watch dry waste. The moisture sensor on the main
+ESP32 still decides wet or dry.
 
 | Folder | Board | Job |
 |---|---|---|
-| `EcoStation_Main_Camera/` | ESP32 DevKit | Main sketch where an ESP32-CAM decides wet/dry. Wiring: [WIRING_CAMERA.md](WIRING_CAMERA.md) |
-| `EcoStation_Cam/` | ESP32-CAM (AI-Thinker) | **Option A:** classifies wet/dry on the CAM (Edge Impulse model) |
-| `EcoStation_Cam_Test/` | ESP32-CAM (AI-Thinker) | Stand-alone tester. Steps: [HOW_TO_TEST.md](EcoStation_Cam_Test/HOW_TO_TEST.md) |
-| `EcoStation_Cam_Server/` | ESP32-CAM (AI-Thinker) | **Option B:** sends a photo to `ClassifierServer`, relays WET/DRY |
-| `ClassifierServer/` | PC / Raspberry Pi | Flask server running a Teachable Machine model (`python app.py`) |
-| `circuit_diagram.svg` | | Old circuit drawing of the camera build |
+| `EcoStation_Cam_LiveFeed/` | ESP32-CAM + CAM-MB | **Current.** Live video of the flap in a browser. GC2145 has no JPEG, so it grabs RGB565 and converts with `frame2jpg` (needs esp32 core 3.x). Steps: [HOW_TO_TEST.md](EcoStation_Cam_LiveFeed/HOW_TO_TEST.md) |
+| `EcoStation_Cam_ID/` | ESP32-CAM | Prints which camera sensor is fitted (used to find out it is a GC2145) |
+| `EcoStation_Cam_Test/` | ESP32-CAM | Older stand-alone camera tester |
+| `EcoStation_Main_Camera/` | ESP32 DevKit | Older main sketch where the camera decided wet/dry. Kept for reference only |
 
-Flash **either** Option A or Option B onto the ESP32-CAM, not both.
-
-- **Option A (Edge Impulse):** project `shivali-project-2` (labels `wet` and `dry`).
-  Deployment → Arduino library → Build, then Sketch > Include Library > Add .ZIP Library.
-  Switch on with the flap empty (see WIRING_CAMERA.md 5a and 5b).
-- **Option B (Teachable Machine):** put `keras_model.h5` + `labels.txt` (Export →
-  Tensorflow → Keras) in `ClassifierServer/`, run `pip install -r requirements.txt`
-  then `python app.py`, and copy the URL it prints into `SERVER_URL`. The PC must stay
-  on and on the same Wi-Fi as the station.
-
-The camera build was designed for a 12 V adapter and an LM2596 (WIRING_CAMERA.md),
-because the ESP32-CAM needs more current than a computer USB port gives.
+Removed (old approaches, not used any more): the Edge Impulse on-camera classifier
+(`EcoStation_Cam`), the Teachable Machine photo server (`EcoStation_Cam_Server` +
+`ClassifierServer`), and the old 12 V / LM2596 camera wiring.
