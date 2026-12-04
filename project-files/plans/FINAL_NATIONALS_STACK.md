@@ -194,7 +194,7 @@ The CAM can also stream video on the local Wi-Fi, so a laptop can show the tray 
 
 ### 10d. The rule that stops cheating
 1. Metal seen on the flap: flap locks level, LCD "METAL: put it in side tray", 10 s countdown. The beam is now **armed**.
-2. Beam broken while armed: **+15 points**, beam disarms.
+2. Beam broken while armed: **+10 points**, beam disarms.
 3. Beam broken while **not** armed (someone throws paper straight in): ignored, 0 points.
 4. 10 s pass with no drop: no points, beam disarms.
 
@@ -411,7 +411,7 @@ The ESP32 DevKit has about 25 usable pins. After all the new sensors, here is ev
 | Action | Points |
 |---|---|
 | Each verified WET or DRY item | 10 |
-| Each verified metal drop (beam armed) | 15 |
+| Each verified metal drop (beam armed) | 10 |
 | Item grabbed back, beam not armed, timer ran out, or weight didn't return to 0 | 0 |
 
 Points are saved to Firebase **once** at the end of the session.
