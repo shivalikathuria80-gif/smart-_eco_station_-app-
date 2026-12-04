@@ -14,9 +14,9 @@ Sizes are real, in mm: the box is 300 W x 300 H x 150 D.
 5. The MG996R tips the flap LEFT. The item slides into the WET bin (+10). The fill ultrasonic re-measures: 72%.
 6. A dry item (paper ball): same steps, flap tips RIGHT into the DRY bin (+10).
 7. A drink can lands on the orange metal spot. The inductive sensor says METAL and the flap stays level.
-8. LCD 1 says "Put it in the side tray" with a 10 s timer. The can breaks the IR beam in the side tray (green): +15.
+8. LCD 1 says "Put it in the side tray" with a 10 s timer. The can breaks the IR beam in the side tray (green): +10.
 9. The WET bin is over 70%, so its big servo swings the press plate down, squashes the waste to 45%, and parks upright again.
-10. Points saved: 10 + 10 + 15 = 35.
+10. Points saved: 10 + 10 + 10 = 30.
 11. The Arduino Uno weather box keeps showing temperature, humidity and air quality on LCD 2 the whole time.
 
 ## Where everything goes

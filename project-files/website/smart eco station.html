@@ -151,6 +151,27 @@
     .flow-svg.p5 .cloud-pulse { animation: pulse 1s ease-out; }
     .flow-svg.p5 .pts-pop { animation: pop 1.3s ease-out forwards; }
     @keyframes pulse { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
+    /* compactors (phase 6) */
+    .flow-svg .bin-fill { transform-box: fill-box; transform-origin: center bottom; transition: transform .8s cubic-bezier(.2,.7,.2,1); }
+    .flow-svg.p6 .bin-fill.squash { transition-delay: .55s; }
+    .flow-svg .press { transition: none; }
+    .flow-svg .press-arm { transform-box: fill-box; transform-origin: right center; }
+    .flow-svg .press.pressing { animation: press 1.9s cubic-bezier(.45,.05,.25,1) forwards; }
+    .flow-svg .press-arm.pressing { animation: pressarm 1.9s cubic-bezier(.45,.05,.25,1) forwards; }
+    @keyframes press { 0% { transform: translateY(0); } 35%, 65% { transform: translateY(26px); } 100% { transform: translateY(0); } }
+    @keyframes pressarm { 0% { transform: rotate(0); } 35%, 65% { transform: rotate(-70deg); } 100% { transform: rotate(0); } }
+    .flow-svg .compact-tag { opacity: 0; transition: opacity .3s; font-size: 12px; font-weight: 700; fill: #a78bfa; }
+    .flow-svg.p6 .compact-tag { opacity: 1; }
+    /* weather box (phase 7) */
+    .flow-svg .lcd2 { fill: #052e2b; stroke: #134e4a; transition: fill .4s, stroke .4s; }
+    .flow-svg.p7 .lcd2 { fill: #064e3b; stroke: #22d3ee; }
+    .flow-svg .lcd2-txt { fill: #5eead4; font-family: ui-monospace, monospace !important; font-size: 11px; font-weight: 600; }
+    .flow-svg .sun { transform-box: fill-box; transform-origin: center; }
+    .flow-svg.p7 .sun { animation: spin 2.2s linear infinite; }
+    .flow-svg .wx-wave { opacity: 0; fill: none; stroke: #22d3ee; stroke-width: 2; stroke-linecap: round; }
+    .flow-svg.p7 .wx-wave { animation: sonar 1.2s ease-out infinite; }
+    .flow-svg.p7 .wx-wave:nth-of-type(2) { animation-delay: .3s; }
+    @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes pop { 0% { opacity: 0; transform: translateY(8px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
 
     .flow-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 0.75rem; }
@@ -505,7 +526,7 @@
 
       <!-- ANIMATED PIPELINE (synced with the workflow cards below) -->
       <section class="hero-panel about-hero reveal d3" aria-labelledby="flowCaption">
-        <svg class="flow-svg" id="flowSvg" viewBox="0 0 800 300" role="img" aria-label="Animated diagram: an RFID card starts a session, the waste drops onto the flap and the ultrasonic eyes sensor sees it, the moisture sensor decides wet or dry while the ESP32-CAM watches, the metal-gear servo tips the flap into the wet or dry bin, and points sync to the cloud.">
+        <svg class="flow-svg" id="flowSvg" viewBox="0 0 800 335" role="img" aria-label="Animated diagram: an RFID card starts a session, the waste drops onto the flap and the ultrasonic eyes sensor sees it, the moisture sensor decides wet or dry while the ESP32-CAM watches, the metal-gear servo tips the flap into the wet or dry bin, points sync to the cloud, a servo compactor presses the fuller bin down, and the Arduino Uno weather box shows temperature, humidity and air quality.">
           <!-- wires -->
           <path class="wire" id="w1" d="M120 150 H196"/>
           <path class="wire" id="w2" d="M266 150 H385"/>
@@ -552,8 +573,34 @@
             <rect class="flap" id="flap" x="556" y="126" width="8" height="58" rx="4" fill="#10b981"/>
             <rect class="node" x="478" y="220" width="72" height="60" rx="12"/>
             <rect class="node" x="570" y="220" width="72" height="60" rx="12"/>
+            <rect class="bin-fill" id="fillWet" x="483" y="226" width="62" height="50" rx="6" fill="#f59e0b" fill-opacity="0.28"/>
+            <rect class="bin-fill" id="fillDry" x="575" y="226" width="62" height="50" rx="6" fill="#34d399" fill-opacity="0.28"/>
             <text class="lbl" x="514" y="255" text-anchor="middle">Wet</text>
             <text class="lbl" x="606" y="255" text-anchor="middle">Dry</text>
+          </g>
+
+          <!-- 6 servo compactors: one big servo per bin swings a press plate down -->
+          <g data-step="6">
+            <circle class="node" cx="542" cy="214" r="6"/>
+            <circle class="node" cx="634" cy="214" r="6"/>
+            <rect class="press-arm" id="armWet" x="522" y="212" width="20" height="4" rx="2" fill="#a78bfa"/>
+            <rect class="press-arm" id="armDry" x="614" y="212" width="20" height="4" rx="2" fill="#a78bfa"/>
+            <rect class="press" id="pressWet" x="485" y="222" width="58" height="5" rx="2" fill="#a78bfa"/>
+            <rect class="press" id="pressDry" x="577" y="222" width="58" height="5" rx="2" fill="#a78bfa"/>
+            <text class="compact-tag" id="compactTag" x="560" y="300" text-anchor="middle">COMPACTING</text>
+            <text class="lbl" x="560" y="322" text-anchor="middle">Servo compactors</text>
+          </g>
+
+          <!-- 7 Arduino Uno weather box with LCD 2 -->
+          <g data-step="7">
+            <rect class="node" x="40" y="240" width="230" height="68" rx="14"/>
+            <rect class="lcd2" x="52" y="250" width="150" height="48" rx="6"/>
+            <text class="lcd2-txt" id="wxLine1" x="60" y="270">T 28C  H 61%</text>
+            <text class="lcd2-txt" id="wxLine2" x="60" y="288">Air: Good</text>
+            <g class="sun"><circle cx="238" cy="262" r="9" fill="#fbbf24"/><path d="M238 246v-4M238 282v-4M222 262h-4M258 262h-4M227 251l-3-3M252 276l-3-3M249 251l3-3M224 276l3-3" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/></g>
+            <path class="wx-wave" d="M222 292 q8 -6 16 0 t16 0"/>
+            <path class="wx-wave" d="M222 300 q8 -6 16 0 t16 0"/>
+            <text class="lbl" x="155" y="322" text-anchor="middle">Uno weather box</text>
           </g>
 
           <!-- 5 cloud -->
@@ -577,7 +624,7 @@
       <!-- SYSTEM METRICS OVERVIEW -->
       <div class="metrics-container">
         <div class="metric-card sr"><h3 data-count="10" data-suffix=" pts">10 pts</h3><p>Reward per sorted item</p></div>
-        <div class="metric-card sr"><h3 data-count="15" data-suffix=" pts">15 pts</h3><p>Reward per metal can</p></div>
+        <div class="metric-card sr"><h3 data-count="10" data-suffix=" pts">10 pts</h3><p>Reward per metal piece</p></div>
         <div class="metric-card sr"><h3 data-count="3">3</h3><p>Waste streams: wet, dry, metal</p></div>
         <div class="metric-card sr"><h3 data-count="70" data-suffix="%">70%</h3><p>Fill level that starts the compactor</p></div>
       </div>
@@ -590,6 +637,8 @@
         <button type="button" class="step-card sr" data-goto="3"><div class="step-num">03</div><h4>Wet, dry or metal</h4><p>The moisture sensor's probes touch the item: a big drop from the dry-flap value means Wet/Organic, otherwise Dry/Recyclable. An ESP32-CAM watches the flap live, mainly to keep an eye on dry waste, and an inductive sensor spots metal.</p></button>
         <button type="button" class="step-card sr" data-goto="4"><div class="step-num">04</div><h4>Mechanical routing</h4><p>A metal-gear servo (MG996R class) tips the 3&nbsp;mm acrylic flap left or right so the item falls into the wet or dry bin. Metal stays on the level flap and goes into the side metal tray instead.</p></button>
         <button type="button" class="step-card sr" data-goto="5"><div class="step-num">05</div><h4>Cloud auto-awarding</h4><p>A secure HTTPS request atomically adds the points on Firebase, reflecting live points instantly across all web clients.</p></button>
+        <button type="button" class="step-card sr" data-goto="6"><div class="step-num">06</div><h4>Servo compaction</h4><p>A fill ultrasonic watches each bin. When a bin reaches <span class="compact-at">70</span>% full, its big servo swings the press plate down, squashes the waste, then parks the plate upright again.</p></button>
+        <button type="button" class="step-card sr" data-goto="7"><div class="step-num">07</div><h4>Weather station</h4><p>A separate Arduino Uno reads a DHT22 (temperature and humidity) and an air-quality sensor and shows them on LCD 2 the whole time.</p></button>
       </div>
 
       <!-- DEEP-DIVE TECHNICAL CARDS -->
@@ -643,7 +692,7 @@
             Beyond wet and dry, the station handles metal and keeps its bins from overflowing:
           </p>
           <ul>
-            <li><strong>Metal Tray:</strong> an inductive sensor under a spot on the flap detects cans. The flap stays level, the LCD asks the user to move the can to the side tray, and an IR beam confirms the drop for 15 points.</li>
+            <li><strong>Metal Tray:</strong> an inductive sensor under a spot on the flap detects cans. The flap stays level, the LCD asks the user to move the can to the side tray, and an IR beam confirms the drop for 10 points.</li>
             <li><strong>Compactors:</strong> each bin has a big servo that swings a press plate down when the fill ultrasonic reads 70% full, then parks it upright again.</li>
           </ul>
           <div class="tech-pill-list">
@@ -1269,6 +1318,11 @@
       const about = document.getElementById('about');
       const reduced = matchMedia('(prefers-reduced-motion: reduce)');
       const STEP_MS = 2200;
+      const COMPACT_AT = 70;   // % full that starts a compactor
+      const PHASES = 7;
+      const WX = [['T 28C  H 61%', 'Air: Good'], ['T 29C  H 58%', 'Air: Good'], ['T 27C  H 66%', 'Air: Moderate']];
+      let wxIdx = 0;
+      document.querySelectorAll('.compact-at').forEach(el => el.textContent = COMPACT_AT);
       document.documentElement.style.setProperty('--step-ms', STEP_MS + 'ms');
 
       const CAPTIONS = [
@@ -1276,14 +1330,16 @@
         '<strong>2 · Detect.</strong> The item drops onto the flap and the ultrasonic eyes see it.',
         '<strong>3 · Check.</strong> The moisture probes decide wet or dry while the ESP32-CAM watches the flap.',
         '<strong>4 · Route.</strong> The metal-gear servo tips the acrylic flap and the item falls into its bin.',
-        '<strong>5 · Reward.</strong> Points are added on Firebase and show up live on every screen.'
+        '<strong>5 · Reward.</strong> Points are added on Firebase and show up live on every screen.',
+        '<strong>6 · Compact.</strong> The bin is ' + COMPACT_AT + '% full, so its big servo swings the press plate down and squashes the waste.',
+        '<strong>7 · Weather.</strong> The Arduino Uno weather box shows temperature, humidity and air quality on LCD 2.'
       ];
       let phase = 1, dry = true, playing = !reduced.matches, timer = 0;
 
       function itemAt(p) {
         // [x, y, opacity] per phase; bins sit either side of the flap.
         const binX = dry ? 606 : 514;
-        return [[231, 40, 0], [231, 151, 1], [420, 163, 1], [binX, 250, 1], [binX, 250, 0]][p - 1];
+        return [[231, 40, 0], [231, 151, 1], [420, 163, 1], [binX, 250, 1], [binX, 250, 0], [binX, 250, 0], [binX, 250, 0]][p - 1];
       }
 
       function render() {
@@ -1298,7 +1354,25 @@
         // moisture gauge: low and green for dry, high and amber for wet
         gauge.style.transform = phase >= 3 && phase <= 4 ? `scaleX(${dry ? 0.25 : 0.9})` : 'scaleX(0)';
         gauge.setAttribute('fill', dry ? '#34d399' : '#f59e0b');
-        flap.style.transform = phase >= 4 ? `rotate(${dry ? -32 : 32}deg)` : 'none';
+        flap.style.transform = phase >= 4 && phase <= 5 ? `rotate(${dry ? -32 : 32}deg)` : 'none';
+        // bin fill levels: the bin that got the item fills past COMPACT_AT, then the compactor squashes it
+        const mine = dry ? 'Dry' : 'Wet', other = dry ? 'Wet' : 'Dry';
+        const lvl = phase < 4 ? COMPACT_AT - 12 : phase < 6 ? COMPACT_AT + 3 : Math.max(15, COMPACT_AT - 25);
+        const myFill = document.getElementById('fill' + mine);
+        myFill.classList.toggle('squash', phase === 6);
+        myFill.style.transform = `scaleY(${lvl / 100})`;
+        document.getElementById('fill' + other).style.transform = 'scaleY(0.3)';
+        ['Wet', 'Dry'].forEach(b => ['press', 'arm'].forEach(k => {
+          const el = document.getElementById(k + b);
+          el.classList.remove('pressing');
+          if (phase === 6 && b === mine) { void el.getBoundingClientRect(); el.classList.add('pressing'); }
+        }));
+        document.getElementById('compactTag').textContent = `COMPACTING ${mine.toUpperCase()} (${COMPACT_AT}%+)`;
+        if (phase === 7) {
+          wxIdx = (wxIdx + 1) % WX.length;
+          document.getElementById('wxLine1').textContent = WX[wxIdx][0];
+          document.getElementById('wxLine2').textContent = WX[wxIdx][1];
+        }
         svg.querySelectorAll('[data-step]').forEach(g => g.classList.toggle('on', +g.dataset.step === phase));
         ['w1', 'w2', 'w3', 'w4'].forEach((id, i) => document.getElementById(id).classList.toggle('live', phase === i + 2));
         caption.innerHTML = CAPTIONS[phase - 1];
@@ -1313,7 +1387,7 @@
       }
 
       function tick() {
-        phase = phase === 5 ? 1 : phase + 1;
+        phase = phase === PHASES ? 1 : phase + 1;
         if (phase === 1) dry = !dry; // alternate wet / dry each cycle
         render();
         schedule();
