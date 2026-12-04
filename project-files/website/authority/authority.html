@@ -50,6 +50,21 @@
     .pending-chip { font-family: ui-monospace, monospace; font-size: 0.85rem; background: #0f172a; color: #f8fafc; border: 1px solid #f59e0b88; border-radius: 999px; min-height: 40px; padding: 0 0.9rem; cursor: pointer; }
     .pending-chip:hover, .pending-chip:focus-visible { background: #f59e0b22; }
     .pending-chip small { font-family: inherit; color: #94a3b8; margin-left: 0.4rem; }
+    .card-list-wrap { margin-top: 1rem; }
+    .card-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
+    .card-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; background: #0f172a; border: 1px solid #334155; border-radius: 0.9rem; padding: 0.6rem 0.8rem; }
+    .card-row.confirming { border-color: #ef444488; background: #ef444412; }
+    .card-row .cr-main { flex: 1 1 180px; min-width: 0; }
+    .card-row .cr-name { color: #f8fafc; font-weight: 600; overflow-wrap: anywhere; }
+    .card-row .cr-uid { font-family: ui-monospace, monospace; font-size: 0.8rem; color: #94a3b8; }
+    .card-row .cr-pts { color: #fbbf24; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+    .card-row .cr-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+    .card-row .cr-ask { color: #fca5a5; font-size: 0.85rem; }
+    .del-btn { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; padding: 0 0.8rem; border-radius: 0.7rem; border: 1px solid #475569; background: transparent; color: #cbd5e1; cursor: pointer; font-size: 0.85rem; }
+    .del-btn:hover, .del-btn:focus-visible { border-color: #ef4444; color: #fca5a5; }
+    .del-btn.confirm { background: #dc2626; border-color: #dc2626; color: #fff; }
+    .del-btn.confirm:hover, .del-btn.confirm:focus-visible { background: #b91c1c; color: #fff; }
+    .del-btn:disabled { opacity: 0.6; cursor: wait; }
     .db-error { color: #fbbf24; font-size: 0.85rem; }
     code { font-family: ui-monospace, monospace; color: #cbd5e1; }
 
@@ -209,7 +224,7 @@
         <div class="authority-header">
           <div>
             <h1 class="page-title">Station <strong>control</strong></h1>
-            <p class="page-sub">Manage cards and monitor the bins reporting to Firebase.</p>
+            <p class="page-sub">Register and delete RFID cards, adjust points, and watch the WET and DRY bin fill levels the station reports to Firebase.</p>
           </div>
         </div>
 
@@ -244,6 +259,13 @@
             <button class="checker-btn" onclick="adjustPoints()">Apply Adjustment</button>
             <div class="admin-form-result" id="adjResult"></div>
           </div>
+        </div>
+
+        <div class="card card-list-wrap">
+          <h3><i class="fa-solid fa-address-book" style="color:#34d399;"></i> Registered Cards <span id="cardCount" style="color:#64748b; font-weight:400; font-size:0.85rem;"></span></h3>
+          <div class="field-hint">Deleting a card removes it from Firebase <code>/users</code>. Its points are lost and the station shows &ldquo;Not registered&rdquo; the next time it is tapped.</div>
+          <div class="admin-form-result" id="delResult" role="status"></div>
+          <div class="card-list" id="cardList"><p style="color:#64748b; font-size:0.85rem;">Loading cards…</p></div>
         </div>
 
         <!-- Bin monitoring -->
@@ -498,6 +520,62 @@
       });
     }
 
+    // Delete a registered card: two clicks (Delete, then Yes, delete) remove /users/{uid}.
+    let confirmingUid = null, deletingUid = null, registeredUsers = {};
+    function renderCardList() {
+      const list = document.getElementById('cardList');
+      const entries = Object.entries(registeredUsers)
+        .sort((a, b) => String(a[1] && a[1].name || '').localeCompare(String(b[1] && b[1].name || '')));
+      document.getElementById('cardCount').textContent = entries.length ? `(${entries.length})` : '';
+      if (!entries.length) {
+        list.innerHTML = '<p style="color:#64748b; font-size:0.85rem;">No cards registered yet.</p>';
+        return;
+      }
+      list.innerHTML = entries.map(([uid, u]) => {
+        const name = (u && u.name) || '(no name)';
+        const pts = Number(u && u.points) || 0;
+        const asking = confirmingUid === uid, busy = deletingUid === uid;
+        const actions = asking
+          ? `<span class="cr-ask">Delete ${esc(name)}'s card?</span>
+             <button type="button" class="del-btn confirm" data-action="confirm" data-uid="${esc(uid)}" ${busy ? 'disabled' : ''}><i class="fa-solid fa-trash" aria-hidden="true"></i> ${busy ? 'Deleting…' : 'Yes, delete'}</button>
+             <button type="button" class="del-btn" data-action="cancel" data-uid="${esc(uid)}" ${busy ? 'disabled' : ''}>Cancel</button>`
+          : `<button type="button" class="del-btn" data-action="ask" data-uid="${esc(uid)}" aria-label="Delete card ${esc(uid)} (${esc(name)})"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Card</button>`;
+        return `<div class="card-row${asking ? ' confirming' : ''}">
+            <div class="cr-main"><div class="cr-name">${esc(name)}</div><div class="cr-uid">${esc(uid)}</div></div>
+            <span class="cr-pts">${pts} pts</span>
+            <div class="cr-actions">${actions}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function deleteCard(uid) {
+      const resultBox = document.getElementById('delResult');
+      const user = registeredUsers[uid];
+      if (!user) { confirmingUid = null; renderCardList(); return; }
+      const name = user.name || uid;
+      deletingUid = uid;
+      renderCardList();
+      database.ref('users/' + uid).remove().then(() => {
+        pushLog('alert', `Card deleted: ${name} (${uid})`);
+        showFormResult(resultBox, 'success', `Deleted ${name}'s card (${uid}).`);
+      }).catch((err) => {
+        showFormResult(resultBox, 'error', 'Delete failed: ' + err.message);
+      }).finally(() => {
+        deletingUid = null;
+        confirmingUid = null;
+        renderCardList();   // the /users listener also refreshes the list
+      });
+    }
+
+    document.getElementById('cardList').addEventListener('click', (e) => {
+      const btn = e.target.closest('.del-btn');
+      if (!btn || btn.disabled) return;
+      const uid = btn.dataset.uid;
+      if (btn.dataset.action === 'ask') { confirmingUid = uid; renderCardList(); }
+      else if (btn.dataset.action === 'cancel') { confirmingUid = null; renderCardList(); }
+      else if (btn.dataset.action === 'confirm') deleteCard(uid);
+    });
+
     // Push a log entry other admins/dashboards can see under /logs
     function pushLog(type, text) {
       database.ref('logs').push({
@@ -593,7 +671,15 @@
         document.getElementById('regName').focus();
       });
       database.ref('logs').limitToLast(200).on('value', (snap) => { recentLogs = snap.val() || {}; renderPending(); }, () => {});
-      database.ref('users').on('value', (snap) => { registered = snap.val() || {}; renderPending(); }, () => {});
+      database.ref('users').on('value', (snap) => {
+        registered = snap.val() || {};
+        registeredUsers = registered;
+        if (confirmingUid && !registered[confirmingUid]) confirmingUid = null;
+        renderPending();
+        renderCardList();
+      }, (err) => {
+        document.getElementById('cardList').innerHTML = dbErrorHtml(err);
+      });
 
       // /logs — newest 20 events, shown newest-first
       database.ref('logs').limitToLast(20).on('value', (snapshot) => {
