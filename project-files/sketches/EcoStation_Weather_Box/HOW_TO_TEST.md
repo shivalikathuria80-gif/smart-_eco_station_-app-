@@ -26,7 +26,7 @@ Your DHT22 is the 3-pin module (+, -, out). It has the resistor built in, so no 
 3. LCD counts down 120 s (MQ-135 warm-up). Keep the sensor in clean air during this time.
 4. It then takes a 20-reading baseline and prints `Baseline: ...`.
 5. Every 2 s: LCD line 1 = temperature and humidity, line 2 = air reading + GOOD / OK / BAD.
-6. Test: breathe on the MQ-135 or hold a sanitizer cap near it. `change=` should go up and the label should switch.
+6. Test: breathe on the MQ-135 or hold a sanitizer cap near it. the "change" number should go up and the label should switch.
 
 ## Tips
 - Screen blank but backlit: change `0x27` to `0x3F`, or turn the blue contrast screw on the back.
