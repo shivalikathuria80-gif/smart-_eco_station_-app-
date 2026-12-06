@@ -51,9 +51,7 @@ void loop() {
   lcd.setCursor(0, 1);
   lcd.print("Air:"); lcd.print(air); lcd.print(" ");
   lcd.print(q); lcd.print("     ");
-  Serial.print("T="); Serial.print(t);
-  Serial.print(" H="); Serial.print(h);
-  Serial.print(" Air="); Serial.print(air);
+  Serial.print("Air="); Serial.print(air);
   Serial.print(" change="); Serial.print(change);
   Serial.print(" "); Serial.println(q);
   delay(2000);
