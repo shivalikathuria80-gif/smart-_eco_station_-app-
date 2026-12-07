@@ -1,22 +1,23 @@
 // Smart Eco Station - Weather Box (Arduino Uno, stand-alone)
-// MQ-135 DO -> D3 (digital, no analog reading) | DHT22 DATA -> D2
-// 16x2 I2C LCD (0x27) SDA -> A4, SCL -> A5
+// MQ-135 AO -> A0 | DHT22 DATA -> D2 | 16x2 I2C LCD (0x27) SDA -> A4, SCL -> A5
 // Libraries: "DHT sensor library" (Adafruit) + "LiquidCrystal I2C"
-// MQ-135 DO is LOW when air is bad (module's DO LED turns on).
-// Set the GOOD/BAD point with the small blue knob on the MQ-135 board.
+// Air is read on A0 but only GOOD / OK / BAD is shown (no numbers).
 
 #include <DHT.h>
 #include <LiquidCrystal_I2C.h>
 
 #define DHTPIN 2
-#define AIRPIN 3          // MQ-135 DO pin
+#define AIRPIN A0
+#define POOR_JUMP 40     // change above baseline = BAD
+#define OK_JUMP   15     // change above baseline = OK
 
 DHT dht(DHTPIN, DHT22);
 LiquidCrystal_I2C lcd(0x27, 16, 2);   // try 0x3F if the screen stays blank
 
+int baseline = 0;
+
 void setup() {
   Serial.begin(9600);
-  pinMode(AIRPIN, INPUT);
   dht.begin();
   lcd.init();
   lcd.backlight();
@@ -26,13 +27,19 @@ void setup() {
     lcd.print(s); lcd.print("s  ");
     delay(1000);
   }
+  long sum = 0;
+  for (int i = 0; i < 20; i++) { sum += analogRead(AIRPIN); delay(100); }
+  baseline = sum / 20;
   lcd.clear();
 }
 
 void loop() {
   float t = dht.readTemperature();
   float h = dht.readHumidity();
-  bool bad = (digitalRead(AIRPIN) == LOW);
+  int change = analogRead(AIRPIN) - baseline;
+  const char* q = "GOOD";
+  if (change > POOR_JUMP)    q = "BAD ";
+  else if (change > OK_JUMP) q = "OK  ";
 
   lcd.setCursor(0, 0);
   if (isnan(t) || isnan(h)) {
@@ -42,11 +49,10 @@ void loop() {
     lcd.print("H:"); lcd.print(h, 0); lcd.print("%   ");
   }
   lcd.setCursor(0, 1);
-  if (bad) lcd.print("Air: BAD        ");
-  else     lcd.print("Air: GOOD       ");
+  lcd.print("Air: "); lcd.print(q); lcd.print("       ");
 
   Serial.print("T="); Serial.print(t);
   Serial.print(" H="); Serial.print(h);
-  Serial.print(" Air="); Serial.println(bad ? "BAD" : "GOOD");
+  Serial.print(" Air="); Serial.println(q);
   delay(2000);
 }
