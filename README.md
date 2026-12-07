@@ -7,6 +7,7 @@ waste, and the station sorts it into WET, DRY or METAL and adds points to your c
 | Path | What it is |
 |---|---|
 | `smart eco station.html` | Public website (Vercel project `smart-eco-station`) |
+| `certificates.js`, `vendor/jspdf.umd.min.js` | "My certificates" on the Rewards page and the PDF maker (jsPDF 4.2.1, MIT) |
 | `authority/authority.html` | PIN-protected Authority Portal: register / delete cards, adjust points, bin levels, live log (its own Vercel project) |
 | `NYRC 2627/` | Firmware README, wiring, components and Firebase rules |
 | `project-files/sketches/` | Arduino sketches: `EcoStation_Main` (ESP32) and the ESP32-CAM live feed |
@@ -23,3 +24,23 @@ separate Arduino Uno weather box (DHT22 + air quality, LCD 2) · solar panel for
 
 No longer used: load cell / HX711, bag splitter, threaded-rod compactor, rain sensor, solenoid,
 buttons, 12 V supply, perfboard.
+
+## Certificates
+Points come from `/users/<UID>/points` (10 points = one item sorted; one metal piece is also 10).
+On the Rewards page, **My certificates** looks a card up by UID or name, reads its points fresh from
+Firebase, cross-checks them against the `reward` entries in `/logs`, and lists every tier.
+
+| Tier | Points | About |
+|---|---|---|
+| Green Beginner | 50 | 5 items |
+| Eco Starter | 100 | 10 items |
+| Recycling Champion | 250 | 25 items |
+| Sustainability Leader | 500 | 50 items |
+| Planet Guardian | 1000 | 100 items |
+
+Tiers live in `CERT_TIERS` in `smart eco station.html` (the dashboard bars and the wheel use the same list).
+Points are re-read at download time. Each earned certificate downloads as an A4 PDF that is one
+flattened 300 dpi image (no selectable text) and is encrypted with print-only permissions and a
+random, discarded owner password. It carries a certificate number made from the card UID and tier.
+The cross-check is shown, not enforced: the log matches by name and may have been cleared, so the
+database balance decides.
