@@ -398,6 +398,41 @@
     }
     @media (prefers-reduced-motion: reduce) { .user-card, .uc-bar > div { transition: none; } }
 
+    /* --- MY CERTIFICATES (Rewards page) --- */
+    .mycerts { margin-top: 2.5rem; }
+    .mycerts-head h2 { font-size: clamp(1.6rem, 3.5vw, 2.2rem); font-weight: 300; letter-spacing: -0.03em; }
+    .mycerts-head h2 strong { font-weight: 700; color: #10b981; }
+    .mycerts-form { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }
+    .mycerts-form .glass { flex: 1; min-width: 220px; }
+    .mc-msg { margin-top: 1rem; color: #94a3b8; font-size: 0.9rem; }
+    .mc-msg.error { color: #f87171; }
+    .mc-picks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+    .mc-picks button { background: #1e293b; border: 1px solid #334155; color: #f8fafc; border-radius: 999px; padding: 0.45rem 0.9rem; cursor: pointer; min-height: 40px; }
+    .mc-picks button:hover { border-color: #10b981; }
+    .mc-profile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 1rem; margin-top: 1.25rem; }
+    .mc-check { border-radius: 1.25rem; padding: 1.1rem 1.2rem; border: 1px solid #334155; background: rgba(30,41,59,0.6); font-size: 0.88rem; color: #cbd5e1; display: flex; flex-direction: column; gap: 0.55rem; }
+    .mc-check h3 { font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem; }
+    .mc-check.ok { border-color: rgba(16,185,129,0.55); } .mc-check.ok h3 i { color: #10b981; }
+    .mc-check.warn { border-color: rgba(245,158,11,0.55); } .mc-check.warn h3 i { color: #f59e0b; }
+    .mc-check dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 0.3rem 1rem; }
+    .mc-check dt { color: #94a3b8; } .mc-check dd { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #f8fafc; }
+    .mc-check p { color: #94a3b8; line-height: 1.5; }
+    .cert-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+    .cert-card { border-radius: 1.25rem; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.7rem; border: 1px solid #334155; background: rgba(30,41,59,0.6); min-width: 0; }
+    .cert-card .cc-face { border-radius: 0.9rem; padding: 0.9rem 1rem; color: #f8fafc; display: flex; align-items: center; gap: 0.8rem; }
+    .cert-card .cc-face i { font-size: 1.6rem; }
+    .cert-card .cc-name { font-weight: 700; line-height: 1.2; }
+    .cert-card .cc-pts { font-size: 0.8rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
+    .cert-card .cc-status { font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 0.4rem; }
+    .cert-card.earned { border-color: rgba(16,185,129,0.55); }
+    .cert-card.earned .cc-status { color: #6ee7b7; }
+    .cert-card.locked .cc-face { filter: grayscale(0.85) brightness(0.7); }
+    .cert-dl { background: #10b981; color: #0f172a; border: none; border-radius: 0.75rem; min-height: 44px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: auto; }
+    .cert-dl:hover { background: #34d399; }
+    .cert-dl:disabled { opacity: 0.6; cursor: progress; }
+    .mc-note { margin-top: 1rem; font-size: 0.8rem; color: #64748b; line-height: 1.5; }
+    @media (max-width: 760px) { .mc-profile { grid-template-columns: 1fr; } }
+
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     /* --- PHONES --- */
     @media (max-width: 1100px) {
@@ -490,7 +525,7 @@
     <!-- PAGE 3: REWARDS CATALOG -->
     <div id="rewards" class="page">
       <h2>Earn Certificates</h2>
-      <p style="color: #94a3b8; margin-top: 0.3rem;">Reach a points milestone to earn an Eco-Station certificate. Scroll, drag or use the arrow keys to turn the wheel.</p>
+      <p style="color: #94a3b8; margin-top: 0.3rem;">Reach a points milestone to earn an Eco-Station certificate, then download it below. Scroll, drag or use the arrow keys to turn the wheel.</p>
 
       <div class="wheel-wrap">
         <section class="wheel" id="rewardWheel" aria-label="Certificates wheel">
@@ -510,13 +545,25 @@
             <div class="pts" style="font-size: 1.5rem;" id="rwPts"></div>
             <button class="btn-claim" id="rwRedeem">Claim Certificate</button>
           </div>
-          <div class="redeem-note" id="redeemNote" role="status">Show your RFID card to the station administrator to claim your certificate.</div>
+          <div class="redeem-note" id="redeemNote" role="status">Find your card under <strong>My certificates</strong> below to download every certificate you have earned.</div>
           <div class="wheel-nav">
             <button type="button" id="wheelPrev" aria-label="Previous certificate"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>
             <button type="button" id="wheelNext" aria-label="Next certificate"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
           </div>
         </aside>
       </div>
+
+      <section class="mycerts" id="myCerts" aria-labelledby="myCertsTitle">
+        <div class="mycerts-head">
+          <h2 id="myCertsTitle">My <strong>certificates</strong></h2>
+          <p class="page-sub">Enter your card UID or name. We check your points in the database, cross-check them against the station's activity log, and list every certificate you have earned as a printable PDF.</p>
+        </div>
+        <form class="mycerts-form" id="mcForm" novalidate>
+          <div class="glass"><input type="text" id="mcQuery" aria-label="Card UID or name" placeholder="Card UID (e.g. 41 9E FE 03) or name" autocomplete="off"></div>
+          <button type="submit" class="checker-btn" id="mcBtn"><i class="fa-solid fa-certificate" aria-hidden="true"></i> Find my certificates</button>
+        </form>
+        <div id="mcResult" aria-live="polite"></div>
+      </section>
     </div>
 
     <!-- PAGE 4: EXPANDED ABOUT PAGE -->
@@ -843,7 +890,17 @@
     // Cache sorted users array globally for the checker tool
     let currentLeaderboardData = [];
 
-    const POINTS_PER_ITEM = 10;   // must match POINTS_PER_ITEM in EcoStation_Main.ino
+    const POINTS_PER_ITEM = 10;   // must match POINTS_PER_ITEM in EcoStation_Main.ino (metal is also 10 pts per piece)
+
+    // Certificate tiers, lowest first. Used by the dashboard progress bars, the Rewards wheel and
+    // "My certificates". 10 points = one item sorted correctly (wet, dry or one metal piece).
+    const CERT_TIERS = [
+      { id: 'beginner',  name: 'Green Beginner Certificate',        pts: 50,   icon: 'fa-leaf',     color: '#0e7490', bg: 'linear-gradient(135deg,#0e7490,#164e63)', desc: 'Your first steps: about 5 items sorted correctly at the station.' },
+      { id: 'starter',   name: 'Eco Starter Certificate',           pts: 100,  icon: 'fa-seedling', color: '#0369a1', bg: 'linear-gradient(135deg,#0369a1,#0c4a6e)', desc: 'Your first milestone: about 10 items sorted correctly.' },
+      { id: 'champion',  name: 'Recycling Champion Certificate',    pts: 250,  icon: 'fa-award',    color: '#047857', bg: 'linear-gradient(135deg,#047857,#064e3b)', desc: 'For consistent recyclers: about 25 items sorted correctly.' },
+      { id: 'leader',    name: 'Sustainability Leader Certificate', pts: 500,  icon: 'fa-trophy',   color: '#b45309', bg: 'linear-gradient(135deg,#b45309,#78350f)', desc: 'A top honour: about 50 items sorted correctly.' },
+      { id: 'guardian',  name: 'Planet Guardian Certificate',       pts: 1000, icon: 'fa-earth-asia', color: '#7c3aed', bg: 'linear-gradient(135deg,#7c3aed,#4c1d95)', desc: 'Our highest honour: about 100 items sorted correctly.' }
+    ];
 
     // Escape anything typed by users before putting it into innerHTML
     function esc(v) {
@@ -899,7 +956,7 @@
         currentLeaderboardData = userArray;
 
         // POPULATE LIVE DASHBOARD CARDS
-        const REWARD_TIERS = [100, 250, 500]; // matches the certificate tiers on the Rewards page
+        const REWARD_TIERS = CERT_TIERS.map(t => t.pts);
         userContainer.innerHTML = userArray.map((user, i) => {
           const next = REWARD_TIERS.find(t => t > user.points);
           const prev = [...REWARD_TIERS].reverse().find(t => t <= user.points) || 0;
@@ -951,6 +1008,7 @@
       document.getElementById('statUsers').textContent = currentLeaderboardData.length;
       document.getElementById('statPoints').textContent = totalPts;
       document.getElementById('statItems').textContent = Math.floor(totalPts / POINTS_PER_ITEM);
+      if (window.onUsersUpdated) window.onUsersUpdated();
     }, (err) => {
       document.getElementById('userContainer').innerHTML = dbErrorHtml(err);
       document.getElementById('leaderboardBody').innerHTML = `<tr><td colspan="4">${dbErrorHtml(err)}</td></tr>`;
@@ -1183,11 +1241,7 @@
     // Ported from the works-wheel component: one number, `turn`, drives every card.
     // 0 = ring around the label, 1 = drum with reward 0 at the front, each +1 turns one more past.
     (function () {
-      const REWARDS = [
-        { name: 'Eco Starter Certificate', desc: 'Your first milestone: about 10 items sorted correctly at the station.', pts: 100, icon: 'fa-seedling', bg: 'linear-gradient(135deg,#0369a1,#0c4a6e)' },
-        { name: 'Recycling Champion Certificate', desc: 'For consistent recyclers: about 25 items sorted correctly.', pts: 250, icon: 'fa-award', bg: 'linear-gradient(135deg,#047857,#064e3b)' },
-        { name: 'Sustainability Leader Certificate', desc: 'Our top honour: about 50 items sorted correctly.', pts: 500, icon: 'fa-trophy', bg: 'linear-gradient(135deg,#b45309,#78350f)' }
-      ];
+      const REWARDS = CERT_TIERS;
       // Geometry, tuned together (see original component): card vs stage, everything else vs card.
       const CARD_H = 0.38, CARD_MAX_W = 0.5, RATIO = 1.45, STEP = 40, DRUM = 2.22, LENS = 2.7, RING_R = 1.14, BOW = 1.82, CULL = 1.6;
       const WHEEL_UNITS = 900, DRAG_UNITS = 420, SETTLE = 140, EASE = 0.12;
@@ -1298,7 +1352,11 @@
       });
       document.getElementById('wheelNext').addEventListener('click', () => step(1));
       document.getElementById('wheelPrev').addEventListener('click', () => step(-1));
-      document.getElementById('rwRedeem').addEventListener('click', () => document.getElementById('redeemNote').classList.add('show'));
+      document.getElementById('rwRedeem').addEventListener('click', () => {
+        document.getElementById('redeemNote').classList.add('show');
+        document.getElementById('myCerts').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
+        document.getElementById('mcQuery').focus({ preventScroll: true });
+      });
 
       new ResizeObserver(measure).observe(stage); // also fires when the Rewards tab becomes visible
       setActive(0);
@@ -1441,5 +1499,6 @@
       if (reduced.matches) caption.innerHTML = CAPTIONS[0] + ' Select a step below to move through the process.';
     })();
   </script>
+  <script src="certificates.js"></script>
 </body>
 </html>
