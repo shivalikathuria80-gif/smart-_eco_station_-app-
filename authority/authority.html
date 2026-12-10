@@ -11,103 +11,103 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   
   <!-- FontAwesome & Google Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }
-    body { background: #0f172a; color: #f8fafc; min-height: 100dvh; display: flex; flex-direction: column;
-      background-image: radial-gradient(circle at 15% -10%, rgba(16,185,129,0.16), transparent 45%); background-attachment: fixed; }
+    body { background: #07140f; color: #eef7f0; min-height: 100dvh; display: flex; flex-direction: column;
+      background-image: radial-gradient(circle at 15% -10%, rgba(198,243,91,0.16), transparent 45%); background-attachment: fixed; }
     button, input { font: inherit; }
-    :focus-visible { outline: 2px solid #10b981; outline-offset: 2px; }
+    :focus-visible { outline: 2px solid #c6f35b; outline-offset: 2px; }
 
     .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
-      padding: 0.8rem 1.5rem; min-height: 64px; background: rgba(15,23,42,0.75); backdrop-filter: blur(12px); border-bottom: 1px solid #1e293b; }
+      padding: 0.8rem 1.5rem; min-height: 64px; background: rgba(7,20,15,0.75); backdrop-filter: blur(12px); border-bottom: 1px solid #0e2a22; }
     .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.05rem; }
-    .brand i { color: #10b981; }
-    .brand span { color: #94a3b8; font-weight: 500; }
+    .brand i { color: #c6f35b; }
+    .brand span { color: #9db5aa; font-weight: 500; }
     .top-actions { display: flex; gap: 0.6rem; }
-    .ghost-btn { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 40px; padding: 0 0.95rem; border-radius: 0.9rem; border: 1px solid #334155;
-      background: transparent; color: #cbd5e1; font-size: 0.88rem; font-weight: 500; text-decoration: none; cursor: pointer; transition: background-color .2s, border-color .2s, color .2s; }
-    .ghost-btn:hover { background: #1e293b; color: #f8fafc; }
+    .ghost-btn { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 40px; padding: 0 0.95rem; border-radius: 0.9rem; border: 1px solid #1d4537;
+      background: transparent; color: #cfe0d6; font-size: 0.88rem; font-weight: 500; text-decoration: none; cursor: pointer; transition: background-color .2s, border-color .2s, color .2s; }
+    .ghost-btn:hover { background: #0e2a22; color: #eef7f0; }
     .ghost-btn.danger:hover { border-color: #ef4444; color: #fca5a5; }
 
     main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 2rem 1rem 3rem; position: relative; }
     .page-title { font-size: clamp(2rem, 4.5vw, 2.8rem); font-weight: 300; letter-spacing: -0.04em; line-height: 1.05; text-wrap: balance; }
-    .page-title strong { font-weight: 700; color: #10b981; }
-    .page-sub { color: #94a3b8; margin-top: 0.5rem; line-height: 1.6; max-width: 60ch; }
+    .page-title strong { font-weight: 700; color: #c6f35b; }
+    .page-sub { color: #9db5aa; margin-top: 0.5rem; line-height: 1.6; max-width: 60ch; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem; }
-    .card { background: rgba(30,41,59,0.6); border: 1px solid #334155; border-radius: 1.25rem; padding: 1.4rem; min-width: 0; }
+    .card { background: rgba(14,42,34,0.6); border: 1px solid #1d4537; border-radius: 1.25rem; padding: 1.4rem; min-width: 0; }
     .section-title { font-size: 1.2rem; font-weight: 600; margin-top: 2.5rem; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.6rem; }
-    .section-title i { color: #10b981; }
-    .checker-btn { background: #10b981; color: #0f172a; border: none; min-height: 48px; padding: 0 1.4rem; border-radius: 0.9rem; font-weight: 700; cursor: pointer; transition: background-color .2s, transform .1s; }
-    .checker-btn:hover { background: #34d399; }
+    .section-title i { color: #c6f35b; }
+    .checker-btn { background: #c6f35b; color: #07140f; border: none; min-height: 48px; padding: 0 1.4rem; border-radius: 0.9rem; font-weight: 700; cursor: pointer; transition: background-color .2s, transform .1s; }
+    .checker-btn:hover { background: #d8ff7a; }
     .checker-btn:active { transform: scale(0.98); }
-    .field-hint { font-size: 0.75rem; color: #94a3b8; margin-top: 0.35rem; line-height: 1.4; }
+    .field-hint { font-size: 0.75rem; color: #9db5aa; margin-top: 0.35rem; line-height: 1.4; }
     .pending-cards { background: #f59e0b14; border: 1px solid #f59e0b55; border-radius: 0.9rem; padding: 0.75rem 0.9rem; margin-bottom: 1rem; }
     .pending-title { color: #fbbf24; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.5rem; }
     .pending-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .pending-chip { font-family: ui-monospace, monospace; font-size: 0.85rem; background: #0f172a; color: #f8fafc; border: 1px solid #f59e0b88; border-radius: 999px; min-height: 40px; padding: 0 0.9rem; cursor: pointer; }
+    .pending-chip { font-family: ui-monospace, monospace; font-size: 0.85rem; background: #07140f; color: #eef7f0; border: 1px solid #f59e0b88; border-radius: 999px; min-height: 40px; padding: 0 0.9rem; cursor: pointer; }
     .pending-chip:hover, .pending-chip:focus-visible { background: #f59e0b22; }
-    .pending-chip small { font-family: inherit; color: #94a3b8; margin-left: 0.4rem; }
+    .pending-chip small { font-family: inherit; color: #9db5aa; margin-left: 0.4rem; }
     .card-list-wrap { margin-top: 1rem; }
     .card-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.6rem; }
-    .card-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; background: #0f172a; border: 1px solid #334155; border-radius: 0.9rem; padding: 0.6rem 0.8rem; }
+    .card-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; background: #07140f; border: 1px solid #1d4537; border-radius: 0.9rem; padding: 0.6rem 0.8rem; }
     .card-row.confirming { border-color: #ef444488; background: #ef444412; }
     .card-row .cr-main { flex: 1 1 180px; min-width: 0; }
-    .card-row .cr-name { color: #f8fafc; font-weight: 600; overflow-wrap: anywhere; }
-    .card-row .cr-uid { font-family: ui-monospace, monospace; font-size: 0.8rem; color: #94a3b8; }
+    .card-row .cr-name { color: #eef7f0; font-weight: 600; overflow-wrap: anywhere; }
+    .card-row .cr-uid { font-family: ui-monospace, monospace; font-size: 0.8rem; color: #9db5aa; }
     .card-row .cr-pts { color: #fbbf24; font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
     .card-row .cr-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
     .card-row .cr-ask { color: #fca5a5; font-size: 0.85rem; }
-    .del-btn { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; padding: 0 0.8rem; border-radius: 0.7rem; border: 1px solid #475569; background: transparent; color: #cbd5e1; cursor: pointer; font-size: 0.85rem; }
+    .del-btn { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 36px; padding: 0 0.8rem; border-radius: 0.7rem; border: 1px solid #2d5a49; background: transparent; color: #cfe0d6; cursor: pointer; font-size: 0.85rem; }
     .del-btn:hover, .del-btn:focus-visible { border-color: #ef4444; color: #fca5a5; }
     .del-btn.confirm { background: #dc2626; border-color: #dc2626; color: #fff; }
     .del-btn.confirm:hover, .del-btn.confirm:focus-visible { background: #b91c1c; color: #fff; }
     .del-btn:disabled { opacity: 0.6; cursor: wait; }
     .db-error { color: #fbbf24; font-size: 0.85rem; }
-    code { font-family: ui-monospace, monospace; color: #cbd5e1; }
+    code { font-family: ui-monospace, monospace; color: #cfe0d6; }
 
     /* --- PIN GATE --- */
     .pin-gate { max-width: 440px; margin: clamp(2rem, 10vh, 6rem) auto 0; text-align: center; }
     .pin-gate .icon-circle { width: 60px; height: 60px; border-radius: 1.1rem; display: grid; place-items: center; margin: 0 auto 1.4rem;
-      font-size: 1.4rem; color: #10b981; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.35); }
+      font-size: 1.4rem; color: #c6f35b; background: rgba(198,243,91,0.12); border: 1px solid rgba(198,243,91,0.35); }
     .pin-gate .page-title { font-size: clamp(1.9rem, 4vw, 2.4rem); }
     .pin-gate .page-sub { margin: 0.6rem auto 2rem; }
-    .pin-label { display: block; font-size: 0.85rem; color: #94a3b8; font-weight: 500; margin-bottom: 0.7rem; }
+    .pin-label { display: block; font-size: 0.85rem; color: #9db5aa; font-weight: 500; margin-bottom: 0.7rem; }
     .pin-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.55rem; max-width: 380px; margin: 0 auto; }
     .pin-digits input { width: 100%; aspect-ratio: 5 / 6; min-height: 52px; text-align: center; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums;
-      color: #f8fafc; caret-color: #10b981; background: rgba(248,250,252,0.04); backdrop-filter: blur(6px); border: 1px solid #334155; border-radius: 0.9rem;
+      color: #eef7f0; caret-color: #c6f35b; background: rgba(248,250,252,0.04); backdrop-filter: blur(6px); border: 1px solid #1d4537; border-radius: 0.9rem;
       transition: border-color .2s, background-color .2s; }
-    .pin-digits input:focus { outline: none; border-color: rgba(16,185,129,0.8); background: rgba(16,185,129,0.08); }
+    .pin-digits input:focus { outline: none; border-color: rgba(198,243,91,0.8); background: rgba(198,243,91,0.08); }
     .pin-digits input:disabled { opacity: 0.6; }
     .pin-digits .gap { display: none; }
     .pin-digits.shake { animation: shake .4s cubic-bezier(.36,.07,.19,.97); }
     .pin-digits.shake input { border-color: #ef4444; }
     @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
     .pin-error { color: #fca5a5; font-size: 0.88rem; margin-top: 1rem; min-height: 1.4em; }
-    .pin-note { color: #64748b; font-size: 0.8rem; margin-top: 2rem; }
+    .pin-note { color: #6f8a7e; font-size: 0.8rem; margin-top: 2rem; }
 
     .authority-header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 0.8rem; }
 
     .authority-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.8rem; }
     .lock-btn {
-      background: none; border: 1px solid #334155; color: #94a3b8; padding: 0.5rem 0.9rem;
+      background: none; border: 1px solid #1d4537; color: #9db5aa; padding: 0.5rem 0.9rem;
       border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; cursor: pointer;
     }
     .lock-btn:hover { border-color: #ef4444; color: #f87171; }
 
     .admin-form-card h3 { font-size: 1rem; margin-bottom: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
     .admin-form-card .field { margin-bottom: 0.9rem; text-align: left; }
-    .admin-form-card label { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 0.35rem; font-weight: 600; }
+    .admin-form-card label { display: block; font-size: 0.78rem; color: #9db5aa; margin-bottom: 0.35rem; font-weight: 600; }
     .admin-form-card input {
-      width: 100%; padding: 0.65rem 0.85rem; background: #0f172a; border: 1px solid #334155;
-      border-radius: 0.5rem; color: #f8fafc; font-size: 0.9rem;
+      width: 100%; padding: 0.65rem 0.85rem; background: #07140f; border: 1px solid #1d4537;
+      border-radius: 0.5rem; color: #eef7f0; font-size: 0.9rem;
     }
-    .admin-form-card input:focus { outline: none; border-color: #38bdf8; }
+    .admin-form-card input:focus { outline: none; border-color: #5cb8f0; }
     .admin-form-card button { width: 100%; margin-top: 0.2rem; }
     .admin-form-result { margin-top: 0.8rem; font-size: 0.83rem; padding: 0.6rem 0.8rem; border-radius: 0.5rem; display: none; }
-    .admin-form-result.success { display: block; background: #10b98122; color: #34d399; border: 1px solid #10b98155; }
+    .admin-form-result.success { display: block; background: #c6f35b22; color: #d8ff7a; border: 1px solid #c6f35b55; }
     .admin-form-result.error { display: block; background: #ef444422; color: #f87171; border: 1px solid #ef444455; }
 
     .alert-banner {
@@ -121,42 +121,42 @@
 
     .bin-card .bin-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
     .bin-card .bin-id { font-weight: 700; }
-    .bin-card .bin-zone { color: #64748b; font-size: 0.78rem; }
+    .bin-card .bin-zone { color: #6f8a7e; font-size: 0.78rem; }
     .status-pill { font-size: 0.72rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 20px; border: 1px solid; }
-    .status-pill.normal { color: #34d399; background: #10b98118; border-color: #10b98155; }
+    .status-pill.normal { color: #d8ff7a; background: #c6f35b18; border-color: #c6f35b55; }
     .status-pill.warning { color: #fbbf24; background: #f59e0b18; border-color: #f59e0b55; }
     .status-pill.critical { color: #f87171; background: #ef444418; border-color: #ef444455; }
     .fill-row { margin-bottom: 0.7rem; }
-    .fill-row .fill-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #94a3b8; margin-bottom: 0.3rem; }
-    .fill-track { height: 7px; background: #33415580; border-radius: 20px; overflow: hidden; }
-    .fill-bar { height: 100%; border-radius: 20px; background: #38bdf8; transition: width 0.5s; }
+    .fill-row .fill-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #9db5aa; margin-bottom: 0.3rem; }
+    .fill-track { height: 7px; background: #1d453780; border-radius: 20px; overflow: hidden; }
+    .fill-bar { height: 100%; border-radius: 20px; background: #5cb8f0; transition: width 0.5s; }
     .fill-bar.warning { background: #f59e0b; }
     .fill-bar.critical { background: #ef4444; }
 
     .log-feed { max-height: 320px; overflow-y: auto; }
-    .log-entry { display: flex; gap: 0.6rem; font-size: 0.83rem; padding: 0.5rem 0; border-bottom: 1px solid #334155; }
+    .log-entry { display: flex; gap: 0.6rem; font-size: 0.83rem; padding: 0.5rem 0; border-bottom: 1px solid #1d4537; }
     .log-entry:last-child { border-bottom: none; }
-    .log-entry .log-time { color: #64748b; font-family: monospace; font-size: 0.75rem; white-space: nowrap; }
+    .log-entry .log-time { color: #6f8a7e; font-family: monospace; font-size: 0.75rem; white-space: nowrap; }
     .log-entry.type-alert i { color: #f87171; }
-    .log-entry.type-scan i { color: #38bdf8; }
-    .log-entry.type-reward i { color: #34d399; }
+    .log-entry.type-scan i { color: #5cb8f0; }
+    .log-entry.type-reward i { color: #d8ff7a; }
 
     /* --- AUTHORITY PORTAL LOADER (spinning ring -> closes -> tick) --- */
     #authority { position: relative; }
     .portal-loader { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 1rem; min-height: 360px;
-      background: rgba(15,23,42,0.88); backdrop-filter: blur(8px); border-radius: 1.5rem; transition: opacity .35s ease; }
+      background: rgba(7,20,15,0.88); backdrop-filter: blur(8px); border-radius: 1.5rem; transition: opacity .35s ease; }
     .portal-loader[hidden] { display: none; }
     .portal-loader.fade { opacity: 0; }
     .pl-svg { width: 84px; height: 84px; }
-    .pl-track { fill: none; stroke: #334155; stroke-width: 5; }
-    .pl-ring { fill: none; stroke: #10b981; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 60 164; transform-origin: 50% 50%; animation: pl-spin .9s linear infinite; }
-    .pl-check { fill: none; stroke: #10b981; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 48; stroke-dashoffset: 48; }
+    .pl-track { fill: none; stroke: #1d4537; stroke-width: 5; }
+    .pl-ring { fill: none; stroke: #c6f35b; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 60 164; transform-origin: 50% 50%; animation: pl-spin .9s linear infinite; }
+    .pl-check { fill: none; stroke: #c6f35b; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 48; stroke-dashoffset: 48; }
     .pl-cross { fill: none; stroke: #ef4444; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 29; stroke-dashoffset: 29; }
     .portal-loader.done .pl-ring { animation: none; stroke-dasharray: 224 0; transition: stroke-dasharray .35s ease-out; }
     .portal-loader.done .pl-check { stroke-dashoffset: 0; transition: stroke-dashoffset .4s .3s ease-out; }
     .portal-loader.fail .pl-ring { animation: none; stroke: #ef4444; stroke-dasharray: 224 0; transition: stroke-dasharray .35s ease-out; }
     .portal-loader.fail .pl-cross { stroke-dashoffset: 0; transition: stroke-dashoffset .3s .3s ease-out; }
-    .pl-text { color: #cbd5e1; font-size: 0.95rem; text-align: center; }
+    .pl-text { color: #cfe0d6; font-size: 0.95rem; text-align: center; }
     @keyframes pl-spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) {
       .pl-ring { animation: none; }
@@ -166,7 +166,7 @@
 
     .alert-banner { border-radius: 1.25rem; }
     .admin-form-card input { min-height: 46px; border-radius: 0.9rem; background: rgba(248,250,252,0.04); font-size: 1rem; }
-    .admin-form-card input:focus { border-color: rgba(16,185,129,0.8); }
+    .admin-form-card input:focus { border-color: rgba(198,243,91,0.8); }
     .admin-form-card label { font-size: 0.82rem; }
     .admin-form-result { border-radius: 0.9rem; }
     .portal-loader { inset: 0 0 auto 0; min-height: 60vh; }
@@ -181,10 +181,30 @@
       * { transition: none !important; }
     }
   </style>
+  <!-- Redesign layer (Dec 2026): shared palette + Canvas visuals (copies of the root files) -->
+  <link rel="stylesheet" href="eco-theme.css">
+  <style>
+    body { background-image: none; }
+    [hidden] { display: none !important; }
+    .topbar { background: rgba(7,20,15,0.62); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); border-bottom: 1px solid var(--line); }
+    .brand { font-family: var(--display); letter-spacing: -0.02em; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 10px; display: inline-grid; place-items: center; color: #07140f; font-size: 0.85rem;
+      background: conic-gradient(from 200deg, #c6f35b, #7be0a8, #4fa9e8, #c6f35b); box-shadow: 0 0 22px rgba(198,243,91,0.35); }
+    .brand-mark i { color: #07140f !important; }
+    .ghost-btn { border-radius: 999px; border-color: var(--line); }
+    .pin-gate .icon-circle { border-radius: 50%; background: rgba(198,243,91,0.1); box-shadow: 0 0 40px -6px rgba(198,243,91,0.45); }
+    .pin-digits input { background: rgba(7,20,15,0.5); border-color: var(--line); font-family: var(--display); }
+    .pin-digits input:focus { border-color: rgba(198,243,91,0.8); box-shadow: 0 0 0 4px rgba(198,243,91,0.08); }
+    .admin-form-card input { background: rgba(7,20,15,0.5); border-color: var(--line); }
+    .card-row { background: rgba(7,20,15,0.5); border-color: var(--line); }
+    .portal-loader { background: rgba(7,20,15,0.85); }
+    .bins-live { margin-bottom: 1rem; }
+  </style>
+  <script src="eco-canvas.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Authority Portal <span>Eco-Station</span></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i></span> Authority Portal <span>Eco-Station</span></div>
     <div class="top-actions">
       <a class="ghost-btn" href="https://smart-eco-station.vercel.app/"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> <span>Public site</span></a>
       <button type="button" class="ghost-btn danger" id="lockBtn" hidden onclick="lockPortal()"><i class="fa-solid fa-lock" aria-hidden="true"></i> <span>Lock</span></button>
@@ -240,7 +260,7 @@
         <h3 class="section-title" style="margin-top:2rem;"><i class="fa-solid fa-id-card"></i> Card Management</h3>
         <div class="grid">
           <div class="card admin-form-card">
-            <h3><i class="fa-solid fa-user-plus" style="color:#38bdf8;"></i> Register New Card</h3>
+            <h3><i class="fa-solid fa-user-plus" style="color:#5cb8f0;"></i> Register New Card</h3>
             <div class="pending-cards" id="pendingCards" hidden>
               <div class="pending-title"><i class="fa-solid fa-bell" aria-hidden="true"></i> Cards tapped but not registered</div>
               <div class="pending-list" id="pendingList"></div>
@@ -262,24 +282,31 @@
         </div>
 
         <div class="card card-list-wrap">
-          <h3><i class="fa-solid fa-address-book" style="color:#34d399;"></i> Registered Cards <span id="cardCount" style="color:#64748b; font-weight:400; font-size:0.85rem;"></span></h3>
+          <h3><i class="fa-solid fa-address-book" style="color:#d8ff7a;"></i> Registered Cards <span id="cardCount" style="color:#6f8a7e; font-weight:400; font-size:0.85rem;"></span></h3>
           <div class="field-hint">Deleting a card removes it from Firebase <code>/users</code>. Its points are lost and the station shows &ldquo;Not registered&rdquo; the next time it is tapped.</div>
           <div class="admin-form-result" id="delResult" role="status"></div>
-          <div class="card-list" id="cardList"><p style="color:#64748b; font-size:0.85rem;">Loading cards…</p></div>
+          <div class="card-list" id="cardList"><p style="color:#6f8a7e; font-size:0.85rem;">Loading cards…</p></div>
         </div>
 
         <!-- Bin monitoring -->
         <h3 class="section-title"><i class="fa-solid fa-boxes-stacked"></i> Station Bin Monitoring</h3>
-        <p style="color:#64748b; font-size:0.85rem; margin-top:-0.6rem;">Populated once an ESP32 station writes fill data to <code>/bins</code> in Firebase.</p>
+        <p style="color:#6f8a7e; font-size:0.85rem; margin-top:-0.6rem;">Populated once an ESP32 station writes fill data to <code>/bins</code> in Firebase.</p>
+        <section class="bins-live" aria-label="Live bin jars">
+          <div class="bins-live-head">
+            <h2>Bins, <strong>live</strong></h2>
+            <p class="bins-legend"><span class="led g"></span> under 50% <span class="led b"></span> 50&ndash;70% <span class="led r"></span> 70%+ (compactor presses)</p>
+          </div>
+          <canvas class="bins-canvas" id="binsCanvas" role="img" aria-label="Live bin fill levels."></canvas>
+        </section>
         <div class="grid" id="binContainer">
-          <p style="color:#64748b;">No stations connected yet.</p>
+          <p style="color:#6f8a7e;">No stations connected yet.</p>
         </div>
 
         <!-- Live log -->
         <h3 class="section-title"><i class="fa-solid fa-list"></i> Live Event Log</h3>
         <div class="card">
           <div class="log-feed" id="logFeed">
-            <p style="color:#64748b; font-size:0.85rem;">No events yet. Scans, alerts, and manual adjustments will appear here.</p>
+            <p style="color:#6f8a7e; font-size:0.85rem;">No events yet. Scans, alerts, and manual adjustments will appear here.</p>
           </div>
         </div>
       </div>
@@ -402,6 +429,10 @@
 
     function unlockPortal() {
       authorityUnlocked = true;
+      if (window.EcoCanvas) {
+        const r = document.getElementById('pinDigits').getBoundingClientRect();
+        if (r.width) EcoCanvas.burst(r.left + r.width / 2, r.top + r.height / 2, 'Unlocked');
+      }
       document.getElementById('pinGate').hidden = true;
       document.getElementById('lockBtn').hidden = false;
       document.getElementById('authorityDashboard').style.display = 'block';
@@ -528,7 +559,7 @@
         .sort((a, b) => String(a[1] && a[1].name || '').localeCompare(String(b[1] && b[1].name || '')));
       document.getElementById('cardCount').textContent = entries.length ? `(${entries.length})` : '';
       if (!entries.length) {
-        list.innerHTML = '<p style="color:#64748b; font-size:0.85rem;">No cards registered yet.</p>';
+        list.innerHTML = '<p style="color:#6f8a7e; font-size:0.85rem;">No cards registered yet.</p>';
         return;
       }
       list.innerHTML = entries.map(([uid, u]) => {
@@ -596,13 +627,14 @@
       // /bins/{binId} = { zone, columns: { dry, wet } }
       // Written directly by the ESP32 station once real hardware is deployed.
       database.ref('bins').on('value', (snapshot) => {
+        if (window.ecoJars) ecoJars.update(snapshot.val());
         const binContainer = document.getElementById('binContainer');
         const alertBanner = document.getElementById('alertBanner');
         const alertBody = document.getElementById('alertBody');
         const data = snapshot.val();
 
         if (!data) {
-          binContainer.innerHTML = '<p style="color:#64748b;">No stations connected yet.</p>';
+          binContainer.innerHTML = '<p style="color:#6f8a7e;">No stations connected yet.</p>';
           alertBanner.classList.remove('show');
           return;
         }
@@ -686,7 +718,7 @@
         const logFeed = document.getElementById('logFeed');
         const data = snapshot.val();
         if (!data) {
-          logFeed.innerHTML = '<p style="color:#64748b; font-size:0.85rem;">No events yet. Scans, alerts, and manual adjustments will appear here.</p>';
+          logFeed.innerHTML = '<p style="color:#6f8a7e; font-size:0.85rem;">No events yet. Scans, alerts, and manual adjustments will appear here.</p>';
           return;
         }
         const iconMap = { alert: 'fa-triangle-exclamation', scan: 'fa-id-card', reward: 'fa-star' };
@@ -700,6 +732,13 @@
       }, (err) => {
         document.getElementById('logFeed').innerHTML = dbErrorHtml(err);
       });
+    }
+
+    // Canvas layer (eco-canvas.js): background field, PIN typing ripples, live bin jars (all stations).
+    if (window.EcoCanvas) {
+      EcoCanvas.field({ theme: 'authority' });
+      EcoCanvas.ripples();
+      window.ecoJars = EcoCanvas.bins(document.getElementById('binsCanvas'), { all: true, compactAt: 70 });
     }
 
     // Stay unlocked across refreshes in this tab only.

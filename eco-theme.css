@@ -1,0 +1,146 @@
+/* =====================================================================
+   eco-theme.css  -  redesign layer for the Smart Eco Station website
+   (authority/eco-theme.css is a copy for the Authority Portal; keep in sync)
+   Loaded after the page's own <style>, so these rules win.
+   Palette matches the exhibition charts (forest, moss, lime; wet blue,
+   dry amber, metal grey). Display type: Space Grotesk. Body: Inter.
+   ===================================================================== */
+:root {
+  --bg: #07140f;
+  --surface: rgba(14, 42, 34, 0.55);
+  --surface-2: rgba(14, 42, 34, 0.78);
+  --line: rgba(198, 243, 91, 0.13);
+  --line-2: rgba(198, 243, 91, 0.28);
+  --ink: #eef7f0;
+  --muted: #9db5aa;
+  --lime: #c6f35b;
+  --mint: #7be0a8;
+  --moss: #1e8a5a;
+  --wet: #4fa9e8;
+  --dry: #e9a23b;
+  --metal: #b9c4c9;
+  --display: "Space Grotesk", Inter, system-ui, sans-serif;
+  --r-lg: 1.5rem;
+}
+
+html { background: var(--bg); }
+body { background: transparent; color: var(--ink); }
+::selection { background: rgba(198, 243, 91, 0.85); color: #07140f; }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+
+/* --- canvas layers --- */
+.eco-field { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; display: block; }
+.eco-overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 9999; pointer-events: none; display: block; }
+body::before { /* soft aurora under the content, over the field */
+  content: ""; position: fixed; inset: -20vh -10vw auto; height: 70vh; z-index: -1; pointer-events: none;
+  background: radial-gradient(40% 60% at 20% 30%, rgba(30, 138, 90, 0.28), transparent 70%),
+              radial-gradient(35% 50% at 85% 10%, rgba(79, 169, 232, 0.14), transparent 70%);
+  animation: aurora 18s ease-in-out infinite alternate;
+}
+@keyframes aurora { to { transform: translate3d(4vw, 3vh, 0) scale(1.08); } }
+
+/* --- type --- */
+h1, h2, h3, h4, .logo, .page-title, .auth-title, .podium-pts, .uc-pts, .stat .value, .metric-card h3, .impact-card .v, .wheel-face .wf-name, .wheel-face .wf-pts, .wheel-label, .wheel-title {
+  font-family: var(--display);
+}
+.page-title, .auth-title { font-weight: 400; letter-spacing: -0.045em; }
+.page-title strong, .auth-title strong, .mycerts-head h2 strong, .bins-live-head h2 strong {
+  font-weight: 700; color: var(--lime);
+  background: linear-gradient(100deg, #c6f35b 10%, #7be0a8 55%, #c6f35b 90%);
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: inkflow 7s linear infinite;
+}
+@keyframes inkflow { to { background-position: -200% 0; } }
+#rewards > h2 { font-size: clamp(2rem, 4.5vw, 2.8rem); font-weight: 400; letter-spacing: -0.045em; }
+
+/* --- nav --- */
+nav {
+  background: rgba(7, 20, 15, 0.62); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  border-bottom: 1px solid var(--line);
+}
+.logo { color: var(--ink); font-weight: 700; letter-spacing: -0.03em; }
+.logo-mark { width: 34px; height: 34px; border-radius: 11px; display: inline-grid; place-items: center; color: #07140f; font-size: 0.95rem;
+  background: conic-gradient(from 200deg, #c6f35b, #7be0a8, #4fa9e8, #c6f35b); box-shadow: 0 0 22px rgba(198, 243, 91, 0.35); }
+.nav-links { background: rgba(14, 42, 34, 0.5); border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem; gap: 0.2rem; }
+.nav-links button { border-radius: 999px; color: var(--muted); }
+.nav-links button:hover { background: rgba(198, 243, 91, 0.08); color: var(--ink); }
+.nav-links button.active { background: var(--lime); color: #07140f; box-shadow: 0 6px 20px -8px rgba(198, 243, 91, 0.7); }
+
+/* --- surfaces --- */
+.card, .stat, .user-card, .podium-card, .table-shell, .checker-card, .module-card, .step-card, .metric-card, .impact-card, .wheel-detail {
+  background: var(--surface); border-color: var(--line);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.hero-panel { border-color: var(--line);
+  background: radial-gradient(circle at 12% 0%, rgba(198, 243, 91, 0.16), transparent 55%), radial-gradient(circle at 100% 100%, rgba(79, 169, 232, 0.14), transparent 50%), rgba(7, 20, 15, 0.55); }
+.stat .label, .metric-card p, .impact-card .k { color: var(--muted); }
+.stat .value { color: var(--ink); }
+
+.user-card { position: relative; overflow: hidden; }
+.user-card::before { /* sheen that follows hover */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(240px 120px at var(--mx, 50%) var(--my, 0%), rgba(198, 243, 91, 0.14), transparent 70%);
+}
+.user-card:hover::before { opacity: 1; }
+.user-card:hover { border-color: var(--line-2); }
+.uc-avatar { background: conic-gradient(from 140deg, #c6f35b, #7be0a8, #4fa9e8, #c6f35b); color: #07140f; }
+.uc-bar { background: rgba(198, 243, 91, 0.1); }
+.uc-bar > div { background: linear-gradient(90deg, #1e8a5a, #c6f35b); box-shadow: 0 0 12px rgba(198, 243, 91, 0.5); }
+.uc-meta i { color: var(--lime); }
+.user-card.just-earned { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime), 0 0 40px -6px rgba(198, 243, 91, 0.6); transition: box-shadow .3s, border-color .3s; }
+.uc-rank { background: rgba(7, 20, 15, 0.6); border-color: var(--line); }
+
+/* --- live bins --- */
+.bins-live { margin-top: 1.5rem; padding: 1.25rem 1.25rem 0.75rem; border-radius: var(--r-lg); border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(14, 42, 34, 0.55), rgba(7, 20, 15, 0.35)); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.bins-live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; flex-wrap: wrap; }
+.bins-live-head h2 { font-size: 1.5rem; font-weight: 400; letter-spacing: -0.03em; }
+.bins-legend { color: var(--muted); font-size: 0.8rem; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.bins-legend .led { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-left: 0.35rem; }
+.led.g { background: #4ade80; box-shadow: 0 0 8px #4ade80; } .led.b { background: #60a5fa; box-shadow: 0 0 8px #60a5fa; } .led.r { background: #f87171; box-shadow: 0 0 8px #f87171; }
+.bins-canvas { display: block; width: 100%; height: 300px; margin-top: 0.5rem; }
+
+/* --- leaderboard forest --- */
+.forest { margin-top: 1.5rem; border-radius: var(--r-lg); border: 1px solid var(--line); overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(30, 138, 90, 0.22), transparent 60%), rgba(7, 20, 15, 0.45); }
+.forest-canvas { display: block; width: 100%; height: 320px; cursor: crosshair; }
+.forest-note { color: var(--muted); font-size: 0.82rem; padding: 0 1.25rem 1rem; }
+.podium-card.p1 { background: radial-gradient(circle at 50% 0%, rgba(255, 211, 107, 0.22), transparent 70%), var(--surface-2); }
+.leaderboard-table tbody tr:hover { background: rgba(198, 243, 91, 0.06); }
+.rank-chip { background: rgba(7, 20, 15, 0.6); border-color: var(--line); font-family: var(--display); }
+
+/* --- inputs & buttons --- */
+.glass { border-color: var(--line); background: rgba(7, 20, 15, 0.45); }
+.glass:focus-within { border-color: rgba(198, 243, 91, 0.7); background: rgba(198, 243, 91, 0.06); box-shadow: 0 0 0 4px rgba(198, 243, 91, 0.08); }
+.checker-btn, .auth-btn:not(.secondary), .btn-claim {
+  background: var(--lime); color: #07140f; border-radius: 999px; font-family: var(--display); font-weight: 700; letter-spacing: -0.01em;
+  box-shadow: 0 10px 24px -12px rgba(198, 243, 91, 0.8); transition: transform .15s, box-shadow .2s, background-color .2s;
+}
+.checker-btn:hover, .auth-btn:not(.secondary):hover, .btn-claim:hover { background: #d8ff7a; transform: translateY(-1px); box-shadow: 0 14px 30px -12px rgba(198, 243, 91, 0.9); }
+.auth-btn.secondary { border-radius: 999px; border-color: var(--line-2); }
+.checker-card h3 i { color: var(--lime) !important; }
+.checker-result { background: rgba(7, 20, 15, 0.6); }
+
+/* --- auth hero (generative tree instead of a stock photo) --- */
+.auth-hero { background: #07140f; border: 1px solid var(--line); }
+.tree-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+.auth-hero-stats { z-index: 1; }
+
+/* --- rewards / about --- */
+.wheel { background: radial-gradient(circle at 50% 50%, #0f3326, #07140f 70%); border-color: var(--line); }
+.wheel-index button[aria-current="true"] { border-color: var(--line-2); background: rgba(198, 243, 91, 0.08); }
+.step-card.active { border-color: rgba(198, 243, 91, 0.6); background: rgba(198, 243, 91, 0.07); }
+.module-card:hover { border-color: var(--line-2); }
+.tech-pill { color: var(--lime); border-color: var(--line); }
+
+footer { border-top: 1px solid var(--line); color: var(--muted); background: rgba(7, 20, 15, 0.5); }
+
+@media (max-width: 720px) {
+  .nav-links { border-radius: 1rem; }
+  .bins-canvas { height: 260px; }
+  .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .forest-canvas { height: 260px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before, .page-title strong, .auth-title strong, .mycerts-head h2 strong, .bins-live-head h2 strong { animation: none; }
+}
