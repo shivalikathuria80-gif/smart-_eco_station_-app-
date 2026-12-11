@@ -14,6 +14,7 @@ waste, and the station sorts it into WET, DRY or METAL and adds points to your c
 | `project-files/models/` | 3D models: `Cardboard_Station_3D` (whole station), `Metal_Tray_3D`, `Servo_Push_Plate`, ultrasonic bracket STL |
 | `project-files/plans/` | Nationals plans (`FINAL_NATIONALS_STACK.md` is the latest) |
 | `project-files/wiring/`, `charts/`, `presentation/` | Wiring notes, poster charts, the deck |
+| `project-files/video/` | 2D explainer video (MP4) and its HTML Canvas source |
 
 ## Current stack
 ESP32 DevKit brain (computer USB) · RC522 RFID · 16x2 I2C LCD · ultrasonic "eyes" · moisture
