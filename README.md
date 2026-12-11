@@ -33,10 +33,11 @@ Firebase, cross-checks them against the `reward` entries in `/logs`, and lists e
 | Tier | Points | About |
 |---|---|---|
 | Green Beginner | 50 | 5 items |
-| Eco Starter | 100 | 10 items |
-| Recycling Champion | 250 | 25 items |
-| Sustainability Leader | 500 | 50 items |
-| Planet Guardian | 1000 | 100 items |
+| Eco Starter | 250 | 25 items |
+| Recycling Champion | 500 | 50 items |
+| Sustainability Leader | 1000 | 100 items |
+| Climate Hero | 2500 | 250 items |
+| Planet Guardian | 5000 | 500 items |
 
 Tiers live in `CERT_TIERS` in `smart eco station.html` (the dashboard bars and the wheel use the same list).
 Points are re-read at download time. Each earned certificate downloads as an A4 PDF that is one
