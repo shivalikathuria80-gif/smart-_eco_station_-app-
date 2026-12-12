@@ -11,8 +11,11 @@
  *    5. Two ultrasonic sensors measure fill  -> LCD + Firebase /bins (portal)
  *
  *  Stack: ESP32 DevKit (powered from the computer's USB), RC522 RFID,
- *  16x2 I2C LCD, SG90 servo, 2 ultrasonics for bin fill, 1 ultrasonic as the
+ *  16x2 I2C LCD, MG996R metal-gear servo (on a 5 V 5 A adapter, GND shared
+ *  with the ESP32), 2 ultrasonics for bin fill, 1 ultrasonic as the
  *  "eyes" above the flap, moisture sensor for wet/dry. Wiring: WIRING.md
+ *  The two servo-driven compactors (one MG996R per bin, GPIO 17 and 4) are
+ *  not in this sketch yet: see FINAL_NATIONALS_STACK.md section 11.
  *
  *  KEEP THE FLAP EMPTY AND DRY WHEN YOU SWITCH ON: the station measures the
  *  empty flap (height + dry moisture reading) at boot and compares to that.
@@ -70,16 +73,16 @@ const float BIN_DEPTH_CM = 40.0;  // sensor to bottom of empty bin
 const float FULL_GAP_CM  = 5.0;   // sensor to waste when we call it 100%
 const int   FULL_ALERT_PERCENT = 90;
 
-// SG90 micro servo for the diverter flap (plastic gears, ~1.8 kg-cm).
-// Keep the flap light and pivot it near its middle so the SG90 isn't strained.
+// MG996R metal-gear servo for the diverter flap (~9-11 kg-cm), powered from the
+// 5 V 5 A adapter, not the ESP32. Pivot the flap near its middle anyway.
 // If the flap tilts the wrong way, swap SERVO_WET and SERVO_DRY.
 // If it hits the bin wall or buzzes at the end, move the angle 10 closer to 90.
 const int SERVO_CENTER  = 90;
 const int SERVO_WET     = 150;   // swapped 2026-11-17: bins are placed reversed
 const int SERVO_DRY     = 30;
-const int SERVO_MIN_US  = 500;   // SG90 pulse range (0 deg .. 180 deg)
+const int SERVO_MIN_US  = 500;   // pulse range (0 deg .. 180 deg); fine for the MG996R
 const int SERVO_MAX_US  = 2400;
-const int SERVO_STEP_MS = 8;     // ms per degree: slow sweep = gentler on gears and on USB power
+const int SERVO_STEP_MS = 8;     // ms per degree: slow sweep = gentler on gears and smaller current bursts
                                  // (ESP32 restarts when the flap moves? try 12 or 15)
 
 // Timings (ms)
@@ -375,12 +378,12 @@ String detectWaste(int& moisture) {
 
 int flapAngle = SERVO_CENTER;
 
-// Servo power: PWM only while moving. Switched off, the SG90 draws almost no
-// current, which leaves the 5 V rail clean for the ultrasonics.
+// Servo power: PWM only while moving. With no pulses the MG996R stops holding
+// and draws almost no current, which keeps the supply clean for the ultrasonics.
 void servoStart() {
   if (servoOn) return;
   flap.setPeriodHertz(50);
-  flap.attach(SERVO_PIN, SERVO_MIN_US, SERVO_MAX_US);   // SG90
+  flap.attach(SERVO_PIN, SERVO_MIN_US, SERVO_MAX_US);   // MG996R
   flap.write(flapAngle);
   servoOn = true;
 }
@@ -395,7 +398,7 @@ void servoStop() {
 }
 
 // Moves one degree at a time: smaller current spikes (no brown-outs) and less
-// shock on the SG90's plastic gears than jumping straight to the angle.
+// shock on the servo's gears than jumping straight to the angle.
 void moveFlap(int target) {
   int step = (target > flapAngle) ? 1 : -1;
   while (flapAngle != target) {
