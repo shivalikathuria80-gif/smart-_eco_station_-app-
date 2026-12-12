@@ -22,7 +22,7 @@ sensor decides wet/dry · ESP32-CAM (GC2145) live view, mainly for dry waste · 
 tipping a 3 mm acrylic flap · inductive metal sensor + side metal tray with IR drop check ·
 2 bin-fill ultrasonics · 2 servo-driven compactors (one MG996R metal-gear servo per bin swings a
 press plate) · 5 V 5 A servo supply, common GND ·
-separate Arduino Uno weather box (DHT22 + air quality, LCD 2) · solar panel for display only.
+separate Arduino Uno weather box (MQ-135 air quality, LCD 2) · solar panel for display only.
 
 No longer used: SG90 servo, load cell / HX711, bag splitter, threaded-rod compactor, rain sensor, solenoid,
 buttons, 12 V supply, perfboard.
