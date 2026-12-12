@@ -27,7 +27,7 @@ Sizes are real, in mm: the box is 300 W x 300 H x 150 D.
 - **Compactors:** one big MG996R per bin, glued to the divider. Its shaft is the hinge of a grey-board press plate that parks upright against the back wall and swings down into the bin.
 - **Right side:** metal side tray (glued and taped on) with an IR break-beam across its mouth.
 - **Behind:** 5V 5A adapter for the 3 servos only, with GND shared with the ESP32. The ESP32 runs from the computer USB.
-- **Left, separate:** Arduino Uno weather box with LCD 2, a DHT22 and an MQ-135 air quality sensor on top. It has its own USB.
+- **Left, separate:** Arduino Uno weather box with LCD 2 and an MQ-135 air quality sensor on top (the 3D model still shows the old DHT22, which is no longer used). It has its own USB.
 
 Not in the build any more: bag splitter, threaded-rod compactor, rain sensor, perfboard, solenoid, buttons, 12V.
 

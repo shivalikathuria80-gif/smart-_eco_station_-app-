@@ -28,7 +28,7 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 | 12 | Buzzer (optional) | Beeps for tap, success, error | ESP32 GPIO 2 |
 | 13 | 2 x MG996R metal-gear servos (compactors), one per bin | Swing a press plate down to squeeze each bin | ESP32 GPIO 17 (WET) and GPIO 4 (DRY), power from the 5 V adapter |
 | 14 | 2 x press plates (one per bin) | The part that squeezes the waste | Screwed to each compactor servo's horn |
-| 15 | Arduino Uno + DHT22 + MQ-135 + LCD 2 | Weather box (no rain sensor) | Stand-alone |
+| 15 | Arduino Uno + MQ-135 + LCD 2 | Weather box (air quality only, no DHT22, no rain sensor) | Stand-alone |
 | 16 | 5 V 5 A adapter + 1000 µF capacitors | Powers the 3 servos and the camera | Common GND with ESP32 |
 | 17 | Solar panel | Display only, not wired | — |
 | 18 | Station body with lid | Body | Servos screw to stiff mounts, not to thin card or plywood alone |
@@ -299,7 +299,7 @@ The threaded-rod compactor from the 22 Nov version of this document is **not** b
 
 ## 14. Weather box (Arduino Uno)
 
-- **Arduino Uno** with **DHT22** (temperature + humidity) and **MQ-135** (air quality), showing on **LCD 2**. **No rain sensor.**
+- **Arduino Uno** with **MQ-135** (air quality, shown as GOOD / OK / BAD), showing on **LCD 2**. **No DHT22** (removed 12 Dec 2026) and **no rain sensor.**
 - The MQ-135 gives a **relative** air index (GOOD / MODERATE / POOR) compared with clean air at start-up, after about 3 minutes of warm-up. It is not a calibrated ppm meter, so don't claim exact CO₂ numbers.
 - It's stand-alone: the Uno has no Wi-Fi, so these readings show on LCD 2 only, not on the website. (If you want them online later, that needs a Wi-Fi board; the main ESP32 has no free pin to take them.)
 
@@ -344,7 +344,7 @@ Points are saved to Firebase **once** at the end of the session.
 | WIRING.md / COMPONENTS.md before 12 Dec: SG90 on computer USB | **MG996R metal-gear servos on the 5 V 5 A adapter**, common GND |
 | This document's 22 Nov version: threaded-rod compactors, gear motors, DRV8833, PCF8574, top switches | **Servo-driven compactors: one MG996R per bin swinging a press plate** (section 11) |
 | Metal model notes / 22 Nov version: inductive sensor on PCF8574 P6 | Inductive on **GPIO 39** (10 kΩ pull-up), beam on **GPIO 15** |
-| Nationals plan: DHT22 / rain / MQ-135 on the ESP32 | Weather on the **Uno**, no rain sensor |
+| Nationals plan: DHT22 / rain / MQ-135 on the ESP32 | Weather on the **Uno**, MQ-135 only (no DHT22, no rain sensor) |
 | Shopping list: MG90S servos, raindrop sensor, 5 V 3 A adapter | Not needed. Use MG996R servos and a **5 V 5 A** adapter |
 | Website + deck: "no camera, no AI" | Need updating for the camera + Groq |
 
@@ -359,7 +359,7 @@ Points are saved to Firebase **once** at the end of the session.
 - White LED ring for the camera
 - 3 mm acrylic sheet (flap, and the press plates if you use acrylic)
 - 1000 µF capacitors (one per servo)
-- Already have (assumed): ESP32, ESP32-CAM, Uno, RC522 + cards, LCDs, HC-SR04s, moisture sensor, DHT22, MQ-135, buzzer, solar panel
+- Already have (assumed): ESP32, ESP32-CAM, Uno, RC522 + cards, LCDs, HC-SR04s, moisture sensor, MQ-135, buzzer, solar panel
 
 Strike off anything you already have.
 
