@@ -26,6 +26,7 @@ Your DHT22 is the 3-pin module (+, -, out). It has the resistor built in, so no 
 3. LCD counts down 120 s (MQ-135 warm-up). Keep the sensor in clean air during this time.
 4. It then quietly takes a 20-reading baseline (nothing is printed).
 5. Every 2 s: LCD line 1 = temperature and humidity, line 2 = Air: GOOD / OK / BAD (no number).
+   **For now the DHT22 is switched off** (`USE_DHT 0` near the top of the sketch), so line 1 just says "Eco Weather Box" and the Serial Monitor shows only `Air=`. Set `USE_DHT` to 1 to bring temperature and humidity back.
 6. Test: breathe on the MQ-135 or hold a sanitizer cap near it. The label should switch to OK or BAD.
 
 ## Tips
