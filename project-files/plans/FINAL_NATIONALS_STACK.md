@@ -1,12 +1,12 @@
 # Smart Eco Station: Final Nationals Stack
 
-Written 22 Nov 2026. This is the stack we build for nationals. Where an older file in the project says something different (an older 3D model, WIRING.md, the item-counting doc), **this document wins**. Section 18 lists those differences so nothing contradicts by surprise.
+Written 22 Nov 2026, updated 12 Dec 2026 (servo-driven compactors with metal-gear servos, no load cell). This is the stack we build for nationals. Where an older file in the project says something different (an older 3D model, WIRING.md, the item-counting doc), **this document wins**. Section 18 lists those differences so nothing contradicts by surprise.
 
 ---
 
 ## 1. The station in one paragraph
 
-A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A camera above the flap takes a photo, sends it to a vision AI hosted by Groq, and gets back how many items there are and whether they are wet or dry. A moisture sensor on the flap double-checks wet or dry, an inductive sensor in the flap checks for metal, and a load cell under the flap weighs everything so the count can't be faked. A metal servo tips the flap left (WET) or right (DRY). Metal goes by hand into a side tray, and points are given only if an IR beam sees it drop in. Each bin has a fill ultrasonic and its own motor-driven threaded-rod compactor that squeezes the waste down when the bin reaches 70%. Points go live to Firebase, the website and the Authority Portal. A separate Arduino Uno weather box shows temperature, humidity and air quality.
+A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A camera above the flap takes a photo, sends it to a vision AI hosted by Groq, and gets back how many items there are and whether they are wet or dry. A moisture sensor on the flap double-checks wet or dry and an inductive sensor in the flap checks for metal. An MG996R metal-gear servo tips the flap left (WET) or right (DRY). Metal goes by hand into a side tray, and points are given only if an IR beam sees it drop in. Each bin has a fill ultrasonic and its own **servo-driven compactor**: a second MG996R metal-gear servo swings a press plate down and squeezes the waste when the bin reaches 70%. Points go live to Firebase, the website and the Authority Portal. A separate Arduino Uno weather box shows temperature, humidity and air quality.
 
 ---
 
@@ -17,25 +17,23 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 | 1 | ESP32 DevKit | Main brain | — |
 | 2 | RC522 RFID reader + cards (UIDs 1 to 3) | Identifies the user | ESP32 (SPI) |
 | 3 | 16x2 LCD with I2C backpack (LCD 1, address 0x27) | Messages, timers, points, fill levels | ESP32 (I2C) |
-| 4 | MG996R metal-gear servo | Tips the flap WET / DRY | ESP32 GPIO 13, power from the 5 V adapter |
-| 5 | Flap, 200 x 160 mm, 3 mm acrylic | Where waste is placed | Sits on the load cell |
-| 6 | HC-SR04 "eyes" (above the flap) | Sees that something was put down | ESP32 |
-| 7 | 2 x HC-SR04 bin-fill sensors | Fill % of WET and DRY bins; also the compactor's bottom stop | ESP32 |
+| 4 | MG996R metal-gear servo (flap) | Tips the flap WET / DRY | ESP32 GPIO 13, power from the 5 V adapter |
+| 5 | Flap, 200 x 160 mm, 3 mm acrylic | Where waste is placed | On the flap servo's horn and axle |
+| 6 | HC-SR04 "eyes" (above the flap) | Sees that something was put down, and that the flap is empty again after a tip | ESP32 |
+| 7 | 2 x HC-SR04 bin-fill sensors | Fill % of WET and DRY bins; start and check the compactor | ESP32 |
 | 8 | Soil moisture sensor (on the flap) | Wet / dry check by touch | ESP32 |
 | 9 | ESP32-CAM + white LED ring (in the lid) | Live monitoring + item counting with Groq vision | Answers the ESP32 over Wi-Fi (UART wire as backup) |
-| 10 | 5 kg load cell + HX711 | Weighs the flap: guards the count, verifies the tip | ESP32 |
-| 11 | LJ18A3-8-Z/BX **5 V** inductive proximity sensor | Detects metal on the flap | PCF8574 (see section 12) |
-| 12 | Metal side tray + IR break-beam pair | Checks metal really dropped in | ESP32 |
-| 13 | Buzzer | Beeps for tap, success, error | ESP32 GPIO 4 |
-| 14 | 2 x threaded-rod compactors | Squeeze each bin | DRV8833 driven through PCF8574 |
-| 15 | DRV8833 dual motor driver | Runs both compactor motors | PCF8574 |
-| 16 | PCF8574T I2C expander (address 0x20) | 8 extra pins on the LCD's 2 wires | ESP32 (I2C) |
-| 17 | Arduino Uno + DHT22 + MQ-135 + LCD 2 | Weather box (no rain sensor) | Stand-alone |
-| 18 | 5 V 5 A adapter + 1000 µF capacitor | Powers servo, motors, camera | Common GND with ESP32 |
-| 19 | Solar panel | Display only, not wired | — |
-| 20 | 6 mm plywood lid, cabinet 660 x 400 x 800 mm | Body | Heavy parts bolt to bin frames |
+| 10 | LJ18A3-8-Z/BX **5 V** inductive proximity sensor | Detects metal on the flap | ESP32 GPIO 39 (see section 12) |
+| 11 | Metal side tray + IR break-beam pair | Checks metal really dropped in | ESP32 GPIO 15 |
+| 12 | Buzzer (optional) | Beeps for tap, success, error | ESP32 GPIO 2 |
+| 13 | 2 x MG996R metal-gear servos (compactors), one per bin | Swing a press plate down to squeeze each bin | ESP32 GPIO 17 (WET) and GPIO 4 (DRY), power from the 5 V adapter |
+| 14 | 2 x press plates (one per bin) | The part that squeezes the waste | Screwed to each compactor servo's horn |
+| 15 | Arduino Uno + DHT22 + MQ-135 + LCD 2 | Weather box (no rain sensor) | Stand-alone |
+| 16 | 5 V 5 A adapter + 1000 µF capacitors | Powers the 3 servos and the camera | Common GND with ESP32 |
+| 17 | Solar panel | Display only, not wired | — |
+| 18 | Station body with lid | Body | Servos screw to stiff mounts, not to thin card or plywood alone |
 
-**Removed for good:** bag splitter, rain sensor, perfboard, servo/crank/scissor compactors, L298N, SG90 on the flap, 12 V supply, solenoid.
+**Removed for good:** SG90 servo, load cell + HX711 (removed 4 Dec), threaded-rod compactors and everything that went with them (gear motors, DRV8833 driver, PCF8574 expander, M8 rods, bearings, top micro switches), bag splitter, rain sensor, perfboard, crank and scissor compactors, L298N, 12 V supply, solenoid.
 
 ---
 
@@ -43,18 +41,18 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 
 1. **Tap.** RC522 reads the card. The ESP32 looks up `/users/<UID>` in Firebase. Not registered: "Card not registered". Registered: "Hi <name>" and a beep.
 2. **Place.** LCD: "Put up to 5 items, spread out". A 10 s timer starts.
-3. **Detect.** The eyes ultrasonic sees the distance to the flap get shorter. The load cell waits for a steady weight (no change for about 1 s).
+3. **Detect.** The eyes ultrasonic sees the distance to the flap get shorter.
 4. **Metal check first.** If the inductive sensor says METAL, the flap stays locked level and the metal path runs (section 10). Nothing else happens until that's done.
 5. **Camera.** The ESP32 tells the ESP32-CAM to take a snapshot. The CAM sends it to Groq and gets back something like `count 4, dry 4, wet 0`, then passes that line to the ESP32.
-6. **Count guard.** Allowed count = the lowest of: camera count, grams ÷ 3, and 5. Weight outside the window means "Check items".
+6. **Count limit.** Allowed count = the lower of the camera count and 5.
 7. **Wet / dry decision.**
    - All DRY by camera **and** moisture reads dry: tip right into DRY.
    - All WET by camera **and** moisture reads wet: tip left into WET.
    - Mixed, or camera and moisture disagree: the flap stays level and the LCD says "Remove the wet item". The user fixes it and the scan runs again.
 8. **Tip.** The MG996R sweeps slowly to the bin side and back to level.
-9. **Verify.** The load cell must read back near 0 g. Only then are points added (10 per item).
+9. **Verify.** The eyes ultrasonic must read the empty-flap distance again. Only then are points added (10 per item).
 10. **Finish.** The user taps again (or the session times out). Points are saved once to Firebase, so the website and portal update.
-11. **Bins.** Fill levels are read after every tip and every 15 s. At 70% that bin's compactor runs, but only when no one is using the station.
+11. **Bins.** Fill levels are read after every tip and every 15 s. At 70% that bin's servo compactor runs, but only when no one is using the station (section 11).
 
 ---
 
@@ -63,14 +61,14 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 **What it is:** a dual-core 240 MHz microcontroller with Wi-Fi. It runs everything except the camera's photo work and the weather box.
 
 **What it does here:**
-- Reads the card, the eyes, both bin ultrasonics, the moisture sensor, the load cell, the IR beam and the inductive sensor.
+- Reads the card, the eyes, both bin ultrasonics, the moisture sensor, the IR beam and the inductive sensor.
 - Talks to Firebase over Wi-Fi (users, points, bin levels).
-- Drives the servo and, through the PCF8574 and DRV8833, both compactors.
+- Drives all three MG996R servos: the flap and the two compactors.
 - Shows everything on LCD 1.
 
 **Power:** stays on its own USB cable (computer or a 5 V phone charger). Its GND is joined to the 5 V adapter's GND. Do **not** also feed the adapter into VIN while USB is plugged in.
 
-**Pin note:** the ESP32 is now completely full. Section 12 shows every pin.
+**Pin note:** the ESP32 is nearly full. Section 12 shows every pin.
 
 ---
 
@@ -90,9 +88,9 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 
 **What it is:** a 2-line, 16-character screen with an I2C backpack, so it needs only SDA and SCL.
 
-**Shows:** greeting, "Put up to 5 items", camera result ("4 DRY"), "Remove the wet item", the 10 s metal timer, points earned, bin fill %, "Compacting...", "COMPACTOR ERROR".
+**Shows:** greeting, "Put up to 5 items", camera result ("4 DRY"), "Remove the wet item", the 10 s metal timer, points earned, bin fill %, "Compacting...", "Compactor check bin".
 
-**Wiring:** SDA 21, SCL 22, VCC 5 V rail, GND. Address 0x27. The PCF8574 shares these same two wires at address 0x20. If the screen is dim, check the backlight jumper on the backpack (that was the cause last time).
+**Wiring:** SDA 21, SCL 22, VCC 5 V rail, GND. Address 0x27. If the screen is dim, check the backlight jumper on the backpack (that was the cause last time).
 
 ---
 
@@ -158,21 +156,9 @@ The CAM can also stream video on the local Wi-Fi, so a laptop can show the tray 
 
 ---
 
-## 9. The 5 kg load cell + HX711
+## 9. Load cell (removed)
 
-**What it is:** a metal bar with strain gauges that bends very slightly under weight. The HX711 turns that tiny signal into a number.
-
-**Where:** under the whole flap unit (flap, posts, servo bracket), so it weighs everything on the tray. The stack: fixed block, load cell bar, spacer, platform. Bolt the fixed end to the frame, never to the plywood lid.
-
-**What it does (and doesn't):**
-- **Guards the count.** Allowed count = lowest of (camera count, grams ÷ 3, 5). Nobody gets 5 items of points for one tissue.
-- **Weight window.** Below 3 g: nothing there. Above the batch limit: "Too heavy, remove some". Start with 3 to 500 g and set the final limit in testing.
-- **Verifies the tip.** After the flap tips, weight must go back to near 0 g. If an item is stuck or the user grabbed it back, no points.
-- It **never decides** wet or dry, and never decides the count by itself.
-
-**Wiring:** DT GPIO 39, SCK GPIO 17, VCC 3V3, GND. Tare (zero) at power-on with the flap empty, then calibrate once with a known weight (a full 500 ml water bottle is about 500 g plus the bottle).
-
-**Why 5 kg and not 1 kg:** the acrylic flap, the MG996R and its bracket all sit on the cell. A 1 kg cell would already be near its limit before any waste goes on.
+The 5 kg load cell and HX711 were removed from the build on 4 Dec 2026. The count is now limited by the camera count and the 5-item cap (section 3, step 6), and the eyes ultrasonic checks that the flap is empty after a tip (step 9). GPIO 39 and GPIO 17, which the HX711 used, now go to the inductive sensor and the WET compactor servo.
 
 ---
 
@@ -183,10 +169,10 @@ The CAM can also stream video on the local Wi-Fi, so a laptop can show the tray 
 - **Buy the 5 V version.** The normal LJ18A3 needs 6 to 36 V and the station has no 12 V.
 - **Mounting:** in the 18 mm hole in the acrylic flap, face **flush** with the top surface, held by its two nuts on a printed clamp under the flap. Paint a ring around it: the "metal check spot".
 - **Range:** rated 8 mm for steel. Aluminium cans are sensed at only about a third of that, so the can must sit right on the spot. That's why the face must be flush with nothing over it.
-- **Output:** NPN open collector (pulls low on metal). It goes to PCF8574 P6 (section 12).
+- **Output:** NPN open collector (pulls low on metal). It goes to **GPIO 39** with a **10 kΩ pull-up to 3V3** (GPIO 39 has no internal pull-up). If your sensor's output reads 5 V when no metal is near, put it through the same 1 kΩ / 2.2 kΩ divider as the ultrasonic ECHO pins first.
 
 ### 10b. The side tray
-- 180 x 240 x 560 mm, standing on the floor to the right of the cabinet, bolted to the cabinet wall with 2 steel L-brackets (M4). No compactor.
+- A small open tray glued and taped to the right side of the station body, sized to the body (the cardboard model's tray is in `models/Cardboard_Station_3D`). No compactor.
 
 ### 10c. IR break beam
 - A 5 mm IR emitter on one side of the tray mouth, a receiver on the other, 30 mm below the rim, running front to back.
@@ -200,167 +186,96 @@ The CAM can also stream video on the local Wi-Fi, so a laptop can show the tray 
 
 ---
 
-## 11. THE COMPACTORS (detailed)
+## 11. THE COMPACTORS: servo-driven (detailed)
 
-### 11a. Why we changed the design
-The old servo + crank + scissor compactor could not push hard enough. A small servo gives a few kg-cm, and a crank loses most of that. The plate would just stop on the first crumpled bottle. The new design uses a **screw**: a motor turns a threaded rod, and a nut riding on it is pushed down with a huge mechanical advantage. This is how real presses, 3D printers and car jacks get big force from a small motor.
+### 11a. The design
+Each bin (WET and DRY) has its own **MG996R metal-gear servo**. The servo's shaft is the hinge of a **press plate**. The plate parks upright against the back wall of the bin, and when the bin is full the servo swings it down onto the waste, holds it for a moment, then swings it back up. This is what the cardboard 3D model, the website and the explainer video already show.
 
-### 11b. One compactor per bin, mounted behind the bin
-Each bin (WET and DRY, about 250 x 320 x 380 mm) gets its own identical compactor. The whole drive column stands **behind** the bin and is bolted to the **bin frame**, never to the 6 mm plywood shelf or lid (plywood would flex and the screws would tear out).
+The threaded-rod compactor from the 22 Nov version of this document is **not** being built, and neither are its gear motors, DRV8833 driver, PCF8574 expander, bearings, rods or top switches.
 
-### 11c. The parts, bottom to top
+### 11b. The parts (per bin)
 
 | Part | Qty per bin | What it does |
 |---|---|---|
-| **25GA-370 gear motor, 6 V, 130 RPM** | 1 | Stands at the bottom, shaft pointing up. Turns the rod. |
-| **Motor mount** (3D printed) | 1 | Holds the motor on the frame. |
-| **Coupler, 4 mm to 8 mm** (3D printed, 2 M3 grub screws) | 1 | Joins the 4 mm motor shaft to the M8 rod. Robu has no 4 x 8 mm coupler in stock, so we print it. |
-| **M8 threaded rod, 330 mm** | 1 | The screw. Each full turn moves the nut 1.25 mm. |
-| **608ZZ ball bearings** in 2 printed bearing blocks | 2 | Hold the rod straight at the top and bottom so it spins freely. |
-| **Lock nuts** squeezing the **top** bearing | 2 | Take all the pushing force into the frame, so the motor's gearbox only has to turn, never carry load. |
-| **8 mm smooth guide rods, 316 mm** | 2 | Keep the carriage from spinning with the rod and from wobbling. |
-| **Carriage** (3D printed) with an M8 nut + 2 **LM8UU** linear bearings | 1 | Rides up and down. The nut is driven by the rod; the LM8UU slide on the guide rods. |
-| **Neck** on the carriage | 1 | Passes through a 16 mm slot in the back wall of the bin. |
-| **Press plate, 236 x 300 mm, 6 mm plywood**, 60 mm hole in the middle | 1 | The part that actually squeezes the waste. The hole lets the fill ultrasonic see through. |
-| **Micro switch (KW10 short lever)** under the top block | 1 | Tells the ESP32 the plate is home (parked at the top). |
+| MG996R metal-gear servo | 1 | Swings the plate. About 9 to 11 kg-cm. |
+| Press plate (3 mm acrylic, thick grey board or thin plywood) | 1 | Presses the waste. Slightly smaller than the bin opening so it never rubs the walls. |
+| Metal servo horn (round or cross) | 1 | Screwed to the plate with M2/M3 screws (plus glue) so the plate can't slip on the shaft. |
+| Servo mount | 1 | Holds the servo on the divider or back wall. Use a doubled-up card or printed bracket with screws, so the servo body can't twist when it pushes. |
+| 1000 µF capacitor | 1 | Across that servo's 5 V and GND, at its plug (long leg to 5 V). |
 
-### 11d. How it moves
-1. The DRV8833 turns the motor forward. The rod spins in its bearings.
-2. The carriage can't spin (the guide rods stop it), so the nut is forced to travel **down** the rod, 1.25 mm per turn.
-3. The plate, attached through the back slot, goes down into the bin and presses the waste.
-4. Reverse the motor and the plate goes back up.
-5. **Self-locking:** an M8 thread is so shallow that pressing on the plate can't spin the rod backwards. When the motor stops, the plate stays exactly where it is, even under load. No brake needed.
+### 11c. How it moves
+1. **Parked:** plate upright against the back wall (angle `PARK`). The fill ultrasonic sees straight down into the bin past it.
+2. **Press:** the servo sweeps slowly (about 1° every 10 ms) to the `PRESS` angle, so the plate comes down onto the waste.
+3. **Hold** 2 s, then sweep back to `PARK` and stop sending pulses (detach), so the servo isn't straining while parked.
+4. The fill ultrasonic re-reads the bin.
 
-### 11e. The numbers
-- **Speed:** the motor gets about 4.7 V from the DRV8833, so about 100 RPM. 100 x 1.25 mm = **about 125 mm per minute**.
-- **Travel:** plate parked at 386 mm, lowest point 160 mm, so 226 mm of travel. Down takes about 1.8 min, up about 1.8 min. A full cycle is **about 3.5 minutes**. That's fine, because it only runs when a bin reaches 70% and the station is idle.
-- **Force:** the motor gives about 1.5 kg-cm on the rod. A greased M8 screw is about 20% efficient. Force = 2π x torque x efficiency ÷ pitch = **about 150 N (15 kg)** of steady push, and over 300 N near stall. The old servo design couldn't get anywhere near this.
-- **Squeeze:** pressing takes the bin from about 70% down to about 46%.
-- **Fits:** the top bearing block ends at 416 mm, just under the 420 mm shelf.
+`PARK` and `PRESS` angles are set in testing once the servo is mounted. Start with small moves and check the direction before a full sweep.
 
-### 11f. When it starts and stops (control logic)
+### 11d. Honest numbers
+- A servo pushes hardest close to its shaft. With about 10 kg-cm, a plate whose middle is 10 cm from the shaft presses with roughly 1 kg there, less further out. That is enough to squash paper, peels and crumpled wrappers in the model, not to crush bottles. Say "squeezes the waste down" to judges, not "crushes".
+- Each MG996R can pull up to about 2.5 A when it starts or stalls. That's why only one servo moves at a time (section 13).
+
+### 11e. When it starts and stops (control logic)
 **Start:** a bin's fill ultrasonic reads **70% or more**, no user session is running, the flap servo isn't moving, and the other compactor isn't running. If both bins hit 70%, WET goes first, then DRY.
 
-**Going down, it stops when the first of these happens:**
-1. The fill reading **hasn't changed for 2 s** (the waste is squeezed as far as it will go), or
-2. The bin reads **40%** (the plate never touches the bottom), or
-3. **150 s** have passed (safety timeout).
+**Stop:** after one press-hold-park cycle. If the fill reading hasn't dropped after the cycle, try once more; if it still hasn't dropped, show **"Compactor check bin"** on LCD 1 and log an alert (the portal shows it), and don't try again until the bin is emptied or the station restarts. This stops the servo from pressing a stuck or overfull bin again and again.
 
-There is no bottom switch: the fill ultrasonic, looking down through the 60 mm hole in the plate, *is* the bottom sensor.
+**If someone taps a card while it's compacting:** LCD "Compacting, please wait" and the session starts when the plate is parked.
 
-**Going up:** the motor reverses until the **top micro switch** clicks. If it doesn't click within 150 s, the motor stops and LCD 1 shows **"COMPACTOR ERROR"** (and the portal can show it too).
-
-**If someone taps a card while it's compacting:** LCD "Compacting, please wait" and the session starts when the plate is home. (My suggestion, so a user never tips waste onto a moving plate.)
-
-### 11g. DRV8833 motor driver
-- **Why DRV8833 and not L298N:** the L298N wastes about 2 V inside itself. On 5 V the motor would get only about 3 V: about 35% slower, about 35% weaker, and the L298N gets hot. The DRV8833 loses only about 0.3 V, works with 3.3 V or 5 V logic, drives **both** motors from one board, and costs ₹79 on Robu (L298N ₹131).
-- Rated about 1.5 A per motor continuous, with built-in over-current and over-heat shutdown. The 150 s timeout and "stops changing for 2 s" rule keep the motor from sitting at stall.
-
-**How the inputs work (per motor):**
-
-| IN1 | IN2 | Motor |
-|---|---|---|
-| LOW | LOW | Off (coasts) |
-| HIGH | LOW | Forward (plate down) |
-| LOW | HIGH | Reverse (plate up) |
-| HIGH | HIGH | Brake |
-
-Nice side effect: the PCF8574's pins all start HIGH at power-on, which means **brake**, so the compactors can't jump on by themselves when the station boots. If a plate goes up when it should go down, swap that motor's two wires.
-
-### 11h. PCF8574 (why it's needed)
-The ESP32 has no free pins left. The PCF8574 board sits on the same SDA/SCL wires as the LCD and gives 8 more pins.
-- Address jumpers A0, A1, A2 all to GND: address **0x20** (LCD stays at 0x27).
-- P0 / P1: DRV8833 IN1 / IN2 (WET motor)
-- P2 / P3: DRV8833 IN3 / IN4 (DRY motor)
-- P4: WET top switch (NO), switch COM to GND
-- P5: DRY top switch (NO), switch COM to GND
-- P6: inductive sensor output (section 10)
-- P7: spare
-
-### 11i. Compactor wiring
+### 11f. Wiring
 
 | From | To |
 |---|---|
-| PCF8574 VCC / GND | 5 V rail / GND |
-| PCF8574 SDA / SCL | GPIO 21 / GPIO 22 (same wires as LCD 1) |
-| DRV8833 VM (VCC) / GND | 5 V 5 A adapter / GND (common GND with the ESP32) |
-| DRV8833 SLP or EEP pin (if your board has one) | 5 V |
-| DRV8833 OUT1 / OUT2 | WET motor |
-| DRV8833 OUT3 / OUT4 | DRY motor |
+| WET compactor servo signal (orange) | ESP32 **GPIO 17** |
+| DRY compactor servo signal (orange) | ESP32 **GPIO 4** |
+| Both compactor servos red / brown | 5 V 5 A adapter + / GND |
+| Adapter GND | ESP32 GND (common ground) |
 
-**Rules:** only one compactor at a time, never while the flap servo moves, never during a user session.
+**Rules:** only one servo moves at a time (flap or a compactor), never during a user session, and the plate always parks before the flap moves.
 
-### 11j. Changes to each bin
-- **Back slot:** 16 mm wide, from the rim down to 150 mm, in the middle of the back wall. Stick a brush or rubber strip over it so waste can't squeeze out.
-- **Side window:** 180 x 80 mm, high up on the inner side (290 to 370 mm). The chute from the flap ends here, so waste drops in **under** the parked plate.
-- Leave about **60 mm free behind each bin** for the drive column.
-- Bins still slide out of the front for emptying when the plate is parked at the top.
+### 11g. Building it (order)
+1. Mount each servo on the divider or back wall so the shaft sits at the top back edge of its bin. It must not wobble when you push the horn by hand (unpowered).
+2. Cut the plate to fit the bin with a few mm of gap on every side.
+3. Screw the metal horn to the plate, then fit the horn on the servo at the `PARK` position.
+4. Power the servo alone from the adapter and test small moves, then a full press.
+5. Add the capacitor at the plug, then join the GND to the ESP32.
 
-### 11k. Building it (order)
-1. Cut the M8 threaded rod into 2 x 330 mm. Cut the smooth rods into 4 x 316 mm (3 from the 1000 mm rod, 1 from the 400 mm rod). Hacksaw, then file the ends.
-2. Press the 608 bearings into the printed bearing blocks. Press the LM8UU and the M8 nut into the carriage.
-3. Bolt the bottom bearing block and motor mount to the bin frame. Fit the motor and coupler.
-4. Slide the guide rods and carriage on, thread the rod through the nut, fit the top bearing block. Tighten the two lock nuts on the top bearing (snug, not crushing).
-5. Grease the threaded rod.
-6. Cut the back slot and side window in the bin. Fit the brush strip.
-7. Fix the plywood press plate to the carriage neck. Check it moves the full height by turning the rod by hand first.
-8. Fit the micro switch so the carriage clicks it when the plate is just above the rim.
-9. Wire the DRV8833 and PCF8574. Test each motor's direction at low duty before running a full cycle.
-
-### 11l. Testing checklist
-- [ ] Turning the rod by hand moves the plate smoothly top to bottom, no binding.
-- [ ] Motor "down" really moves the plate down (else swap motor wires).
-- [ ] Top switch stops the motor every time.
-- [ ] Pressing a pile of crumpled paper stops by the "no change for 2 s" rule.
-- [ ] Pulling the switch wire off makes it show "COMPACTOR ERROR" after the timeout.
-- [ ] Servo moving while a compactor runs never happens (code lock).
-- [ ] ESP32 doesn't reset when a motor starts (adapter + common GND).
-
-### 11m. Compactor cost (Robu, checked 22 Nov)
-
-| Item | Total |
-|---|---|
-| 2 x 25GA-370 motor (₹399) | ₹798 |
-| DRV8833 | ₹79 |
-| PCF8574T | ₹79 |
-| 4 x 608ZZ (₹73) | ₹292 |
-| 4 x LM8UU (₹44) | ₹176 |
-| 8 mm smooth rod 1000 mm + 400 mm | ₹528 |
-| 2 x micro switch (₹8) | ₹16 |
-| **Robu total** | **₹1,968** |
-| Hardware shop (M8 rod, nuts, screws, plywood plates, brush strip), estimate | about ₹330 |
-| 3D prints (2 carriages, 4 bearing blocks, 2 motor mounts, 2 couplers), estimate | about ₹500 to ₹700 |
-| **Both compactors** | **about ₹2,800 to ₹3,000** |
+### 11h. Testing checklist
+- [ ] The plate parks upright and doesn't block the fill ultrasonic or the waste coming in.
+- [ ] The press sweep goes down, not up (else swap `PARK` and `PRESS`).
+- [ ] A pile of crumpled paper at 70% comes down to roughly half after one cycle.
+- [ ] The servo doesn't buzz or get hot while parked (it should be detached).
+- [ ] The ESP32 doesn't reset when a compactor servo starts (adapter + common GND + capacitor).
+- [ ] A compactor never moves during a session or while the flap moves (code lock).
+- [ ] A bin that won't go down shows "Compactor check bin" after two tries.
 
 ---
 
-## 12. ESP32 pin map (complete) and the pin problem
-
-The ESP32 DevKit has about 25 usable pins. After all the new sensors, here is everything:
+## 12. ESP32 pin map (complete)
 
 | GPIO | Used by |
 |---|---|
 | 5, 18, 19, 23, 27 | RC522 (SS, SCK, MISO, MOSI, RST) |
-| 21, 22 | I2C: LCD 1 (0x27) + PCF8574 (0x20) |
-| 13 | MG996R signal |
-| 4 | Buzzer |
+| 21, 22 | I2C: LCD 1 (0x27) |
+| 13 | Flap MG996R signal |
+| 17 | WET compactor MG996R signal |
+| 4 | DRY compactor MG996R signal |
 | 32 / 33 | WET bin ultrasonic TRIG / ECHO (divider) |
 | 25 / 14 | DRY bin ultrasonic TRIG / ECHO (divider) |
 | 26 / 35 | Eyes ultrasonic TRIG / ECHO (divider) |
 | 34 | Moisture AO |
 | 16 | Moisture VCC (switched) |
 | 36 | ESP32-CAM TX (backup UART receive; main link is Wi-Fi) |
-| 39 | HX711 DT |
-| 17 | HX711 SCK |
+| 39 | Inductive sensor output (10 kΩ pull-up to 3V3) |
 | 15 | IR break-beam receiver (INPUT_PULLUP) |
-| PCF8574 P0 to P5 | Compactor motors + top switches |
-| PCF8574 P6 | Inductive sensor |
+| 2 | Buzzer (optional) |
 
-**What's left:** GPIO 0, 2 and 12, which are "boot" pins that can stop the ESP32 starting or uploading if something pulls them the wrong way. Don't use them. GPIO 1 and 3 are the USB serial. So the ESP32 is **full**.
+**What's left:** GPIO 0 and 12, which are "boot" pins that can stop the ESP32 starting or uploading if something pulls them the wrong way. Don't use them. GPIO 1 and 3 are the USB serial.
 
-**Two honest flags:**
-1. **GPIO 15 is also a boot pin**, but the harmless one: if it's low at power-on it only hides some boot messages. A break-beam receiver is fine there.
-2. Earlier notes said the inductive sensor goes straight to an ESP32 pin. There's no pin for it, so it moves to **PCF8574 P6**. That's fine because the metal check is slow (a can sits there for a second), unlike the beam, which must be caught in milliseconds and so stays on a real ESP32 pin.
+**Flags:**
+1. **GPIO 15 and GPIO 2 are boot pins too**, but the forgiving ones. A break-beam receiver on 15 is fine. If uploading ever fails with the buzzer on GPIO 2, unplug the buzzer while uploading (or leave it out; it's optional).
+2. **GPIO 39 is input-only** and has no internal pull-up, so the inductive sensor needs the external 10 kΩ pull-up to 3V3.
+3. The buzzer moved from GPIO 4 to GPIO 2 so GPIO 4 can drive the DRY compactor servo. Change `BUZZER_PIN` in the main sketch when you wire this.
 
 ---
 
@@ -368,16 +283,17 @@ The ESP32 DevKit has about 25 usable pins. After all the new sensors, here is ev
 
 | Load | Supply |
 |---|---|
-| ESP32 DevKit, RC522, LCD 1, PCF8574, HC-SR04s, moisture, HX711, IR beam, buzzer | ESP32's USB (computer or 5 V phone charger) |
-| MG996R servo | 5 V 5 A adapter |
-| DRV8833 (both compactor motors) | 5 V 5 A adapter |
+| ESP32 DevKit, RC522, LCD 1, HC-SR04s, moisture, inductive sensor, IR beam, buzzer | ESP32's USB (computer or 5 V phone charger) |
+| Flap MG996R | 5 V 5 A adapter |
+| 2 x compactor MG996R | 5 V 5 A adapter |
 | ESP32-CAM + LED ring | 5 V 5 A adapter |
 | Arduino Uno weather box | its own USB |
 
-- **Common GND:** the adapter's GND, the ESP32's GND and the CAM's GND are all joined. Without this, the servo and the UART won't work properly.
-- **1000 µF capacitor** at the servo plug.
-- **Peak current check:** servo up to about 2.5 A, one compactor motor up to about 1.5 A (never both at once by the code rule), CAM + LED ring about 0.5 A. That stays under 5 A.
+- **Common GND:** the adapter's GND, the ESP32's GND and the CAM's GND are all joined. Without this, the servos and the UART won't work properly.
+- **1000 µF capacitor** at each servo plug.
+- **Peak current check:** one MG996R up to about 2.5 A (the code moves only one servo at a time), CAM + LED ring about 0.5 A. That stays under 5 A.
 - A DC barrel jack to screw-terminal adapter takes the 5 V 5 A plug onto the rails.
+- The inductive sensor is the 5 V version: power it from the ESP32's VIN (USB 5 V) rail, not the 3V3 pin.
 
 ---
 
@@ -399,10 +315,10 @@ The ESP32 DevKit has about 25 usable pins. After all the new sensors, here is ev
 
 ---
 
-## 16. Solar panel and cabinet
+## 16. Solar panel and station body
 
 - **Solar:** display only, labelled, not wired to anything. Explain it as how a real station would be powered (for example a 20 W panel with a 12 V 7 Ah battery).
-- **Cabinet:** 660 x 400 x 800 mm. Lid is 6 mm plywood and carries only the camera and LED ring. Everything heavy (compactors, load cell base, servo bracket) bolts to the bin frames or the frame, never hangs from the plywood.
+- **Body:** the cardboard model, about 300 W x 300 H x 150 D mm (see `models/Cardboard_Station_3D`). The 660 x 400 x 800 mm plywood cabinet in the 22 Nov version is not being built. The roof carries the camera and LED ring. The three servos (flap and two compactors) sit on stiff mounts glued and screwed to the divider or walls, so they can't twist the cardboard when they push.
 
 ---
 
@@ -422,39 +338,41 @@ Points are saved to Firebase **once** at the end of the session.
 
 | Older file says | Final decision |
 |---|---|
-| Counting model / item-counting doc: 1 kg load cell | **5 kg** load cell |
-| Counting model: 3D-printed flap, SG90, batch limit 150 g | **3 mm acrylic flap, MG996R**, batch limit set in testing (start 500 g) |
+| Counting model / item-counting doc: load cell (1 kg or 5 kg) | **No load cell** (removed 4 Dec) |
+| Counting model: 3D-printed flap, SG90, batch limit 150 g | **3 mm acrylic flap, MG996R** |
 | Counting doc: Edge Impulse FOMO is the counter | **Groq vision is the main counter**, FOMO is the backup |
-| WIRING.md: SG90, everything on computer USB, no camera | Old build. Needs rewriting once the new build is wired |
-| Metal model notes: inductive sensor on an ESP32 pin | Inductive on **PCF8574 P6**, beam on **GPIO 15** |
+| WIRING.md / COMPONENTS.md before 12 Dec: SG90 on computer USB | **MG996R metal-gear servos on the 5 V 5 A adapter**, common GND |
+| This document's 22 Nov version: threaded-rod compactors, gear motors, DRV8833, PCF8574, top switches | **Servo-driven compactors: one MG996R per bin swinging a press plate** (section 11) |
+| Metal model notes / 22 Nov version: inductive sensor on PCF8574 P6 | Inductive on **GPIO 39** (10 kΩ pull-up), beam on **GPIO 15** |
 | Nationals plan: DHT22 / rain / MQ-135 on the ESP32 | Weather on the **Uno**, no rain sensor |
-| Shopping list: MG90S servos, raindrop sensor, 5 V 3 A adapter | Not needed. Use MG996R and a **5 V 5 A** adapter |
-| Robu cart: 9 print parts, ₹1,210 | Only the **3 ultrasonic brackets (₹141)** are still useful. The servo-compactor parts (₹668) and bag-splitter parts (₹542, which overlaps one mount and one bracket) can come out |
+| Shopping list: MG90S servos, raindrop sensor, 5 V 3 A adapter | Not needed. Use MG996R servos and a **5 V 5 A** adapter |
 | Website + deck: "no camera, no AI" | Need updating for the camera + Groq |
 
 ---
 
-## 19. Shopping still needed (no prices checked unless shown)
+## 19. Shopping still needed (no prices checked)
 
-- MG996R servo
+- 3 x MG996R metal-gear servos (1 flap + 2 compactors), with metal horns
 - 5 V 5 A adapter + barrel-jack screw terminal
-- 5 kg load cell + HX711
-- LJ18A3-8-Z/BX **5 V** inductive sensor
+- LJ18A3-8-Z/BX **5 V** inductive sensor + one 10 kΩ resistor
 - IR break-beam pair (5 mm)
 - White LED ring for the camera
-- 3 mm acrylic sheet (flap)
-- All compactor parts in section 11m (₹1,968 on Robu, checked 22 Nov)
+- 3 mm acrylic sheet (flap, and the press plates if you use acrylic)
+- 1000 µF capacitors (one per servo)
 - Already have (assumed): ESP32, ESP32-CAM, Uno, RC522 + cards, LCDs, HC-SR04s, moisture sensor, DHT22, MQ-135, buzzer, solar panel
+
+Strike off anything you already have.
 
 ---
 
 ## 20. Build order (suggested)
 
-1. Cabinet, bins, bin frames, side tray.
-2. Compactors mechanically (turn by hand), then wired and tested alone.
-3. Load cell + acrylic flap + MG996R; tip test with the 5 V 5 A adapter.
+1. Weather box: case and decoration (the circuit already works).
+2. Station body, bins and side tray.
+3. Acrylic flap + flap MG996R; tip test with the 5 V 5 A adapter.
 4. Moisture, eyes, inductive, IR beam on the flap/tray.
-5. ESP32-CAM in the lid; Groq scan test on its own.
-6. Join everything in the main sketch; full deposit tests.
-7. Weather box.
+5. Servo compactors: mount, set `PARK` / `PRESS`, test each alone.
+6. ESP32-CAM in the lid; Groq scan test on its own.
+7. Join everything in the main sketch; full deposit tests.
 8. Website and portal updates.
+

@@ -11,7 +11,8 @@ A smart dustbin station that **starts with an RFID card tap**, **senses whether 
 | **Main ESP32** | The "brain": controls everything and connects to the internet over Wi-Fi. Powered from the computer's USB |
 | **Moisture sensor** | Sits on the flap; wet waste lowers its reading, so it decides wet or dry |
 | **3rd ultrasonic sensor (HC-SR04), the "eyes"** | Above the flap, notices when waste has been put down |
-| **Servo motor (SG90)** | Tilts the flap to drop the waste into the wet or dry bin |
+| **Servo motor (MG996R, metal gear)** | Tilts the flap to drop the waste into the wet or dry bin |
+| **2 compactor servos (MG996R, metal gear)** | One per bin: swings a press plate down to squeeze the waste when the bin is 70% full |
 | **2 more ultrasonic sensors (HC-SR04)** | One inside each bin, measuring how full it is |
 | **16×2 LCD screen** | Shows messages and fill levels at the station |
 | **Buzzer (optional)** | Beeps for success and errors |
