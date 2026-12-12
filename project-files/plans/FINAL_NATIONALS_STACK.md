@@ -30,7 +30,7 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 | 14 | 2 x threaded-rod compactors | Squeeze each bin | DRV8833 driven through PCF8574 |
 | 15 | DRV8833 dual motor driver | Runs both compactor motors | PCF8574 |
 | 16 | PCF8574T I2C expander (address 0x20) | 8 extra pins on the LCD's 2 wires | ESP32 (I2C) |
-| 17 | Arduino Uno + DHT22 + MQ-135 + LCD 2 | Weather box (no rain sensor) | Stand-alone |
+| 17 | Arduino Uno + MQ-135 + LCD 2 | Weather box (air quality only, no DHT22, no rain sensor) | Stand-alone |
 | 18 | 5 V 5 A adapter + 1000 µF capacitor | Powers servo, motors, camera | Common GND with ESP32 |
 | 19 | Solar panel | Display only, not wired | — |
 | 20 | 6 mm plywood lid, cabinet 660 x 400 x 800 mm | Body | Heavy parts bolt to bin frames |
@@ -383,7 +383,7 @@ The ESP32 DevKit has about 25 usable pins. After all the new sensors, here is ev
 
 ## 14. Weather box (Arduino Uno)
 
-- **Arduino Uno** with **DHT22** (temperature + humidity) and **MQ-135** (air quality), showing on **LCD 2**. **No rain sensor.**
+- **Arduino Uno** with **MQ-135** (air quality, shown as GOOD / OK / BAD), showing on **LCD 2**. **No DHT22** (removed 12 Dec 2026) and **no rain sensor.**
 - The MQ-135 gives a **relative** air index (GOOD / MODERATE / POOR) compared with clean air at start-up, after about 3 minutes of warm-up. It is not a calibrated ppm meter, so don't claim exact CO₂ numbers.
 - It's stand-alone: the Uno has no Wi-Fi, so these readings show on LCD 2 only, not on the website. (If you want them online later, that needs a Wi-Fi board; the main ESP32 has no free pin to take them.)
 
@@ -427,7 +427,7 @@ Points are saved to Firebase **once** at the end of the session.
 | Counting doc: Edge Impulse FOMO is the counter | **Groq vision is the main counter**, FOMO is the backup |
 | WIRING.md: SG90, everything on computer USB, no camera | Old build. Needs rewriting once the new build is wired |
 | Metal model notes: inductive sensor on an ESP32 pin | Inductive on **PCF8574 P6**, beam on **GPIO 15** |
-| Nationals plan: DHT22 / rain / MQ-135 on the ESP32 | Weather on the **Uno**, no rain sensor |
+| Nationals plan: DHT22 / rain / MQ-135 on the ESP32 | Weather on the **Uno**, MQ-135 only (no DHT22, no rain sensor) |
 | Shopping list: MG90S servos, raindrop sensor, 5 V 3 A adapter | Not needed. Use MG996R and a **5 V 5 A** adapter |
 | Robu cart: 9 print parts, ₹1,210 | Only the **3 ultrasonic brackets (₹141)** are still useful. The servo-compactor parts (₹668) and bag-splitter parts (₹542, which overlaps one mount and one bracket) can come out |
 | Website + deck: "no camera, no AI" | Need updating for the camera + Groq |
@@ -444,7 +444,7 @@ Points are saved to Firebase **once** at the end of the session.
 - White LED ring for the camera
 - 3 mm acrylic sheet (flap)
 - All compactor parts in section 11m (₹1,968 on Robu, checked 22 Nov)
-- Already have (assumed): ESP32, ESP32-CAM, Uno, RC522 + cards, LCDs, HC-SR04s, moisture sensor, DHT22, MQ-135, buzzer, solar panel
+- Already have (assumed): ESP32, ESP32-CAM, Uno, RC522 + cards, LCDs, HC-SR04s, moisture sensor, MQ-135, buzzer, solar panel
 
 ---
 
