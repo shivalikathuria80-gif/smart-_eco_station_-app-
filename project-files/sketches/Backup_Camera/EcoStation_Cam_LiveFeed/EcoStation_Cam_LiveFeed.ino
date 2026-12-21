@@ -121,7 +121,7 @@ bool initCamera() {
   c.pin_vsync = VSYNC_GPIO_NUM; c.pin_href = HREF_GPIO_NUM;
   c.pin_sccb_sda = SIOD_GPIO_NUM; c.pin_sccb_scl = SIOC_GPIO_NUM;
   c.pin_pwdn = PWDN_GPIO_NUM; c.pin_reset = RESET_GPIO_NUM;
-  c.xclk_freq_hz = 20000000;
+  c.xclk_freq_hz = 10000000;   // 10 MHz: 20 MHz gave error 0x106 on this board
   c.pixel_format = PIXFORMAT_RGB565;   // GC2145 has no JPEG mode; RGB565 works on every sensor
   c.frame_size = FRAMESIZE_QVGA;       // 320x240 (keeps the video smooth)
   c.jpeg_quality = 12;

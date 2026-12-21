@@ -35,7 +35,7 @@ void setup() {
   pinMode(PWDN_PIN, OUTPUT);
   digitalWrite(PWDN_PIN, HIGH); delay(10);
   digitalWrite(PWDN_PIN, LOW);  delay(10);          // camera ON
-  bool clk = ledcAttach(XCLK_PIN, 20000000, 1);     // 20 MHz clock to the camera
+  bool clk = ledcAttach(XCLK_PIN, 10000000, 1);     // 10 MHz clock to the camera
   ledcWrite(XCLK_PIN, 1);
   Serial.println(clk ? "  Camera clock: ON" : "  Camera clock: FAILED to start");
   delay(100);
