@@ -4,9 +4,14 @@
  * ============================================================================
  *  One session:
  *    1. User taps RFID card (RC522)           -> checked live in Firebase /users
- *    2. User puts ONE item on the flap
+ *    2. User puts waste on the flap (one item, or a few with Groq)
  *    3. The item is seen by the "eyes" ultrasonic OR by the ESP32-CAM
  *       (sketch EcoStation_Camera; it catches flat dry waste the ultrasonic misses)
+ *       GROQ AI (USE_GROQ): the camera asks a vision AI model on Groq how many
+ *       items there are and which are WET / DRY / METAL. If the flap has mixed
+ *       waste, the LCD names what to TAKE OFF (metal -> side tray), then the
+ *       rest tips into one bin and EVERY item counted gets points.
+ *       Groq not answering? The station falls back to one item at a time.
  *    4. Inductive sensor on the flap says METAL?
  *         yes -> flap stays level, user puts it in the side tray, IR beam
  *                checks the drop (+10)
@@ -64,6 +69,12 @@ const bool USE_CAMERA     = true;   // ESP32-CAM running EcoStation_Camera on th
 const bool USE_METAL      = true;   // inductive sensor (GPIO 39) + side-tray IR beam (GPIO 15)
 const bool USE_COMPACTORS = true;   // two compactor MG996R servos (GPIO 17 wet, GPIO 4 dry)
 const bool USE_FILL_LEDS  = false;  // PCF8574 board with 6 fill LEDs (set true once it's wired)
+const bool USE_GROQ       = true;   // camera asks Groq AI to count + sort (key goes in the CAMERA's secrets.h)
+
+// ---- Groq AI
+const unsigned long REMOVE_TIME        = 20000; // time to take off the items the AI names
+const unsigned long GROQ_RECHECK_EVERY = 5000;  // ask the AI again this often while items are taken off
+const bool MOISTURE_OVERRIDES_AI       = true;  // AI says DRY but the moisture probe says WET -> WET bin
 
 // ---- Camera link
 const char* CAM_NAME = "ecocam";    // the camera's mDNS name (EcoStation_Camera CAM_NAME)
@@ -346,6 +357,49 @@ bool camLearnEmpty() {
   return camGet("/empty", 4000) == "OK";
 }
 
+// ---- Groq AI answer from the camera:
+//   "OK,N=3,WET=1,DRY=2,METAL=0,SORT=DRY,REMOVE=banana peel;can"
+struct AiResult {
+  int n = 0, wet = 0, dry = 0, metal = 0;
+  String sort = "NONE";        // WET, DRY or NONE (only metal / nothing)
+  String remove[5];            // items the user must take off
+  int removeN = 0;
+};
+
+String field(const String& r, const char* key) {
+  String k = String(key) + "=";
+  int i = r.indexOf(k);
+  if (i < 0) return "";
+  i += k.length();
+  int j = (strcmp(key, "REMOVE") == 0) ? r.length() : r.indexOf(',', i);
+  if (j < 0) j = r.length();
+  return r.substring(i, j);
+}
+
+// true = the AI answered. Takes 1-5 s (photo goes to Groq and back).
+bool aiCount(AiResult& a) {
+  if (!USE_GROQ) return false;
+  String r = camGet("/count", 45000);
+  Serial.println("[AI] " + (r.length() ? r : String("no answer")));
+  if (!r.startsWith("OK")) return false;
+  a = AiResult();
+  a.n = field(r, "N").toInt();
+  a.wet = field(r, "WET").toInt();
+  a.dry = field(r, "DRY").toInt();
+  a.metal = field(r, "METAL").toInt();
+  a.sort = field(r, "SORT");
+  String rem = field(r, "REMOVE");
+  while (rem.length() && a.removeN < 5) {
+    int k = rem.indexOf(';');
+    String one = (k < 0) ? rem : rem.substring(0, k);
+    one.trim();
+    if (one.length()) a.remove[a.removeN++] = one;
+    rem = (k < 0) ? "" : rem.substring(k + 1);
+  }
+  if (a.removeN == 0 && a.metal > 0) a.remove[a.removeN++] = "metal";
+  return true;
+}
+
 // ============================================================ ULTRASONIC ==
 unsigned long servoOffAt = 0;   // millis() when a servo was last switched off
 bool servoOn = false;           // true while ANY servo is powered
@@ -557,9 +611,17 @@ bool metalOnFlap() {
   return hits >= 6;                              // most of 10 reads say metal
 }
 
-// Waits up to waitMs for an item, then decides.
-// Returns "WET", "DRY", "METAL" or "NONE" (nothing put on the flap).
-String detectWaste(unsigned long waitMs, int itemNo) {
+bool moistureSaysWet() {
+  // Wettest of 5 reads over ~1 s: a whole fruit only lightly touches the probe
+  int moisture = readMoisture();
+  for (int i = 0; i < 4; i++) { delay(100); moisture = min(moisture, readMoisture()); }
+  Serial.printf("[Moisture] item=%d dry-flap=%d wet-below=%d\n",
+                moisture, moistureDry, moistureDry - MOISTURE_DROP);
+  return moisture < moistureDry - MOISTURE_DROP;
+}
+
+// Waits up to waitMs for something to land on the flap. false = nothing came.
+bool waitForItem(unsigned long waitMs, int itemNo) {
   unsigned long start = millis(), lastCam = 0;
   int shown = -1;
   bool seen = false;
@@ -574,19 +636,31 @@ String detectWaste(unsigned long waitMs, int itemNo) {
     if (itemOnFlap(askCam)) { seen = true; break; }
     if (metalOnFlap()) { seen = true; break; }   // a flat can may be too low for the eyes
   }
-  if (!seen) return "NONE";
-
+  if (!seen) return false;
   lcdShow("Item detected", "Checking...");
-  delay(ITEM_SETTLE_TIME);
-  if (metalOnFlap()) return "METAL";
-  if (!itemOnFlap(true)) return "NONE";          // taken back off
+  delay(ITEM_SETTLE_TIME);                       // let the items settle / user lets go
+  return true;
+}
 
-  // Wettest of 5 reads over ~1 s: a whole fruit only lightly touches the probe
-  int moisture = readMoisture();
-  for (int i = 0; i < 4; i++) { delay(100); moisture = min(moisture, readMoisture()); }
-  Serial.printf("[Moisture] item=%d dry-flap=%d wet-below=%d\n",
-                moisture, moistureDry, moistureDry - MOISTURE_DROP);
-  return (moisture < moistureDry - MOISTURE_DROP) ? "WET" : "DRY";
+// One item, no AI: returns "WET", "DRY", "METAL" or "NONE" (taken back off)
+String classifySingle() {
+  if (metalOnFlap()) return "METAL";
+  if (!itemOnFlap(true)) return "NONE";
+  return moistureSaysWet() ? "WET" : "DRY";
+}
+
+// ---- IR beam counter: counts drops into the side tray even while the
+// station is busy talking to Groq. Only counts while armed.
+volatile int beamDrops = 0;
+volatile unsigned long beamLastMs = 0;
+volatile bool beamArmed = false;
+void IRAM_ATTR beamIsr() {
+  unsigned long now = millis();
+  if (beamArmed && now - beamLastMs > 300) { beamDrops++; beamLastMs = now; }
+}
+void armBeam(bool on) {
+  if (!USE_METAL) return;
+  noInterrupts(); beamDrops = 0; beamLastMs = millis(); beamArmed = on; interrupts();
 }
 
 // Metal: flap stays level, user moves it to the side tray. The beam only
@@ -626,6 +700,89 @@ bool calibrateFlap() {
   return false;
 }
 
+// ============================================================ AI BATCH ==
+// Handles a flap the AI has counted. Adds to the session's totals.
+// Returns false if the session must stop (bin full, or still mixed).
+bool aiBatch(AiResult a, int room, int& items, int& points, int& wetN, int& dryN, int& metalN) {
+  lcdShow("AI sees " + String(a.n) + " item" + (a.n == 1 ? "" : "s"),
+          "W" + String(a.wet) + " D" + String(a.dry) + " Metal" + String(a.metal));
+  beep(1);
+  delay(1800);
+
+  // ---- 1. Take off what doesn't belong (metal goes in the side tray)
+  int metalSeen = a.metal;
+  armBeam(metalSeen > 0);
+  unsigned long start = millis(), lastAsk = millis(), lastSwap = 0;
+  int showIdx = 0;
+  while (a.removeN > 0 && millis() - start < REMOVE_TIME) {
+    if (millis() - lastSwap > 1500) {                     // one name at a time
+      lastSwap = millis();
+      int left = (REMOVE_TIME - (millis() - start) + 999) / 1000;
+      String what = a.remove[showIdx % a.removeN];
+      bool isMetal = what == "metal" || (a.metal > 0 && showIdx % 2 == 1);
+      lcdShow("Take off: " + String(left) + "s", isMetal ? "Metal->side tray" : what);
+      showIdx++;
+    }
+    if (millis() - lastAsk > GROQ_RECHECK_EVERY) {        // did they take it off?
+      AiResult b;
+      if (aiCount(b)) {
+        metalSeen = max(metalSeen, b.metal);
+        a = b;
+        if (a.n == 0) break;                              // everything taken off
+      }
+      lastAsk = millis();
+      lastSwap = 0;
+    }
+    delay(50);
+  }
+  armBeam(false);
+  int metalPts = min((int)beamDrops, metalSeen);
+  metalPts = min(metalPts, room);
+  if (metalPts > 0) {
+    metalN += metalPts; items += metalPts; points += metalPts * POINTS_PER_METAL; room -= metalPts;
+    lcdShow("Metal OK!", "+" + String(metalPts * POINTS_PER_METAL) + " pts");
+    beep(2);
+    delay(1500);
+  }
+
+  if (a.removeN > 0) {                                    // time ran out, still mixed
+    lcdShow("Still mixed:", "not sorted");
+    beep(3, 200);
+    pushLog("alert", String(STATION_ID) + " - mixed waste left on the flap (" + a.remove[0] + ")");
+    delay(3000);
+    return false;
+  }
+  if (a.n == 0 || a.sort == "NONE") return true;          // nothing left to tip
+
+  // ---- 2. Everything left is one type: tip it
+  bool wet = (a.sort == "WET");
+  int count = wet ? a.wet : a.dry;
+  if (!wet && MOISTURE_OVERRIDES_AI && moistureSaysWet()) {
+    Serial.println("[AI] AI said DRY but the moisture probe is wet -> WET bin");
+    wet = true;
+  }
+  updateBinLevels();
+  if ((wet ? wetLevel : dryLevel) >= 100) {
+    lcdShow(wet ? "WET bin FULL" : "DRY bin FULL", "Not sorted");
+    beep(3, 200);
+    pushLog("alert", String(STATION_ID) + " - " + (wet ? "WET" : "DRY") + " bin full, items rejected");
+    delay(3000);
+    return false;
+  }
+  lcdShow(String(count) + (wet ? " WET item" : " DRY item") + (count == 1 ? "" : "s"),
+          wet ? "-> Wet bin" : "-> Dry bin");
+  tipFlap(wet);
+  checkFlapEmpty(wet);
+  count = min(max(count, 1), max(room, 0));      // never more than the 5-item cap
+  items += count; points += count * POINTS_PER_ITEM;
+  if (wet) wetN += count; else dryN += count;
+  lcdShow("+" + String(count * POINTS_PER_ITEM) + " pts  (" + String(items) + "/" + String(MAX_ITEMS) + ")",
+          "Session: " + String(points));
+  beep(1);
+  delay(1500);
+  return true;
+}
+
 // ================================================================= SETUP ==
 void setup() {
   Serial.begin(115200);
@@ -637,6 +794,7 @@ void setup() {
   pinMode(MOISTURE_PWR, OUTPUT); digitalWrite(MOISTURE_PWR, LOW);
   pinMode(METAL_PIN, INPUT);                     // external 10k pull-up to 3V3
   pinMode(BEAM_PIN, INPUT_PULLUP);
+  if (USE_METAL) attachInterrupt(digitalPinToInterrupt(BEAM_PIN), beamIsr, CHANGE);
   analogSetPinAttenuation(MOISTURE_PIN, ADC_11db);
 
   Wire.begin();
@@ -780,7 +938,18 @@ void loop() {
   // ---- 2. Session: up to MAX_ITEMS items, one at a time
   int items = 0, wetN = 0, dryN = 0, metalN = 0, points = 0;
   while (items < MAX_ITEMS) {
-    String type = detectWaste(items == 0 ? DEPOSIT_TIME : NEXT_ITEM_TIME, items + 1);
+    if (!waitForItem(items == 0 ? DEPOSIT_TIME : NEXT_ITEM_TIME, items + 1)) break;
+
+    // Groq AI first: counts and sorts everything on the flap at once
+    AiResult ai;
+    if (USE_CAMERA && USE_GROQ) lcdShow("Asking AI...", "please wait");
+    if (USE_CAMERA && aiCount(ai) && ai.n > 0) {
+      if (!aiBatch(ai, MAX_ITEMS - items, items, points, wetN, dryN, metalN)) break;
+      continue;
+    }
+
+    // No AI answer: one item at a time with the sensors
+    String type = classifySingle();
     if (type == "NONE") break;
 
     if (type == "METAL") {
