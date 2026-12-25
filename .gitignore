@@ -9,3 +9,6 @@ WhatsApp Image *.jpeg
 .claude/
 
 .vercel
+
+# Arduino secrets (API keys) - never commit
+secrets.h
