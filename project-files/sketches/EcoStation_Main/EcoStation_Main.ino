@@ -1,24 +1,27 @@
 /*
  * ============================================================================
- *  SMART ECO STATION  -  MAIN CONTROLLER (ESP32 DevKit)
+ *  SMART ECO STATION  -  MAIN CONTROLLER (ESP32 DevKit)  -  NATIONALS BUILD
  * ============================================================================
- *  Flow:
- *    1. User taps RFID card (RC522)          -> checked against Firebase /users
- *    2. Valid card -> LCD asks user to put waste on the flap
- *    3. Ultrasonic #3 ("eyes") above the flap sees the item land
- *       Moisture sensor on the flap decides "WET" or "DRY"
- *    4. Servo tilts flap into the right bin  -> user gets reward points
- *    5. Two ultrasonic sensors measure fill  -> LCD + Firebase /bins (portal)
- *
- *  Stack: ESP32 DevKit (powered from the computer's USB), RC522 RFID,
- *  16x2 I2C LCD, MG996R metal-gear servo (on a 5 V 5 A adapter, GND shared
- *  with the ESP32), 2 ultrasonics for bin fill, 1 ultrasonic as the
- *  "eyes" above the flap, moisture sensor for wet/dry. Wiring: WIRING.md
- *  The two servo-driven compactors (one MG996R per bin, GPIO 17 and 4) are
- *  not in this sketch yet: see FINAL_NATIONALS_STACK.md section 11.
+ *  One session:
+ *    1. User taps RFID card (RC522)           -> checked live in Firebase /users
+ *    2. User puts ONE item on the flap
+ *    3. The item is seen by the "eyes" ultrasonic OR by the ESP32-CAM
+ *       (sketch EcoStation_Camera; it catches flat dry waste the ultrasonic misses)
+ *    4. Inductive sensor on the flap says METAL?
+ *         yes -> flap stays level, user puts it in the side tray, IR beam
+ *                checks the drop (+10)
+ *         no  -> moisture sensor decides WET or DRY, MG996R tips the flap (+10)
+ *    5. Up to MAX_ITEMS items per tap. Points are saved ONCE at the end.
+ *    6. Two bin ultrasonics -> LCD + Firebase /bins (website + portal).
+ *       A bin at 70% or more is squeezed down by its compactor servo when the
+ *       station is idle (one servo at a time, never during a session).
  *
  *  KEEP THE FLAP EMPTY AND DRY WHEN YOU SWITCH ON: the station measures the
- *  empty flap (height + dry moisture reading) at boot and compares to that.
+ *  empty flap (height + dry moisture) at boot, and tells the camera to learn it.
+ *
+ *  Feature switches below let you run without the parts you haven't built yet
+ *  (camera, metal sensor + beam, compactors, fill LEDs). With all four set to
+ *  false the station behaves like the tested moisture + eyes build.
  *
  *  Firebase paths (same as the website "smart eco station.html"):
  *    /users/{UID}          { name, points }
@@ -36,6 +39,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
+#include <ESPmDNS.h>
 #include <SPI.h>
 #include <MFRC522.h>
 #include <ESP32Servo.h>
@@ -55,84 +59,119 @@ const char* FIREBASE_AUTH = "";
 const char* STATION_ID    = "STATION-01";     // shows as the bin card title
 const char* STATION_ZONE  = "School Block A"; // shows under the bin card title
 
-const int   POINTS_PER_ITEM = 10;
+// ---- Feature switches: true = this part is wired and should be used
+const bool USE_CAMERA     = true;   // ESP32-CAM running EcoStation_Camera on the same Wi-Fi
+const bool USE_METAL      = true;   // inductive sensor (GPIO 39) + side-tray IR beam (GPIO 15)
+const bool USE_COMPACTORS = true;   // two compactor MG996R servos (GPIO 17 wet, GPIO 4 dry)
+const bool USE_FILL_LEDS  = false;  // PCF8574 board with 6 fill LEDs (set true once it's wired)
+
+// ---- Camera link
+const char* CAM_NAME = "ecocam";    // the camera's mDNS name (EcoStation_Camera CAM_NAME)
+const char* CAM_IP   = "";          // "" = find it by name. If that fails, put the IP the
+                                    // camera prints on Serial Monitor here, e.g. "192.168.1.50"
+
+// ---- Points
+const int POINTS_PER_ITEM  = 10;    // each WET or DRY item sorted
+const int POINTS_PER_METAL = 10;    // each metal piece dropped in the side tray
+const int MAX_ITEMS        = 5;     // items per card tap
 
 // Item detection (ultrasonic #3, pointing DOWN at the flap from above)
-const float ITEM_MIN_HEIGHT_CM = 0.5;  // item must be at least this much closer than the empty flap (was 1.5; thin items like tissue were missed)
-const int   ITEM_CONFIRM_READS = 1;    // readings in a row that must see the item (1 = very lenient; raise to 2-3 if empty flap triggers)
+const float ITEM_MIN_HEIGHT_CM = 0.5;  // item must be at least this much closer than the empty flap
+const int   ITEM_CONFIRM_READS = 1;    // readings in a row that must see the item (raise to 2-3 if empty flap triggers)
 
-// Moisture sensor (on the flap, where the waste lands).
-// Both resistive and capacitive modules read LOWER when wet. At boot the
-// station reads the dry, empty flap; an item counts as WET if the reading
-// drops more than MOISTURE_DROP below that. Calibrate: see WIRING.md section 4.
-const int  MOISTURE_DROP  = 60;        // 0..4095 scale. Smaller = more items called WET (was 400, then 150; fruit still read as dry)
+// Moisture sensor (on the flap). Reads LOWER when wet. WET if the reading
+// drops more than MOISTURE_DROP below the dry, empty flap measured at boot.
+const int  MOISTURE_DROP  = 60;        // 0..4095 scale. Smaller = more items called WET
 const bool MOISTURE_DEBUG = true;      // print the reading every 2 s on Serial Monitor
 
-// Bin geometry (cm) - measure your own dustbins!
+// Bin geometry (cm) - measure your own bins!
 const float BIN_DEPTH_CM = 40.0;  // sensor to bottom of empty bin
 const float FULL_GAP_CM  = 5.0;   // sensor to waste when we call it 100%
 const int   FULL_ALERT_PERCENT = 90;
 
-// MG996R metal-gear servo for the diverter flap (~9-11 kg-cm), powered from the
-// 5 V 5 A adapter, not the ESP32. Pivot the flap near its middle anyway.
-// If the flap tilts the wrong way, swap SERVO_WET and SERVO_DRY.
-// If it hits the bin wall or buzzes at the end, move the angle 10 closer to 90.
+// Flap MG996R (5 V 5 A adapter, GND shared with the ESP32).
+// Flap tilts the wrong way? swap SERVO_WET and SERVO_DRY.
 const int SERVO_CENTER  = 90;
 const int SERVO_WET     = 150;   // swapped 2026-11-17: bins are placed reversed
 const int SERVO_DRY     = 30;
 const int SERVO_MIN_US  = 500;   // pulse range (0 deg .. 180 deg); fine for the MG996R
 const int SERVO_MAX_US  = 2400;
-const int SERVO_STEP_MS = 8;     // ms per degree: slow sweep = gentler on gears and smaller current bursts
-                                 // (ESP32 restarts when the flap moves? try 12 or 15)
+const int SERVO_STEP_MS = 8;     // ms per degree (ESP32 restarts when the flap moves? try 12 or 15)
+
+// Compactors (one MG996R per bin). The plate parks upright at PARK and
+// presses the waste at PRESS. SET THESE WHEN THE SERVO IS MOUNTED: start with
+// PRESS only 20 degrees away from PARK and check it goes DOWN, then widen.
+const int COMPACT_AT_PERCENT = 70;     // start squeezing at this fill level
+const int WET_PARK  = 10,  WET_PRESS = 100;
+const int DRY_PARK  = 10,  DRY_PRESS = 100;
+const int COMPACT_STEP_MS   = 10;      // about 1 degree every 10 ms (slow = safer)
+const unsigned long COMPACT_HOLD_MS = 2000;
+const int COMPACT_MAX_TRIES = 2;       // still >= 70% after this many presses -> "check bin"
+
+// Metal + side tray
+const unsigned long METAL_DROP_TIME = 10000;  // time to drop metal in the side tray
+const int METAL_LEVEL = LOW;                  // NPN inductive sensor pulls LOW on metal
 
 // Timings (ms)
-const unsigned long DEPOSIT_TIME     = 10000;  // time the user gets to put waste on the flap
+const unsigned long DEPOSIT_TIME     = 10000;  // time to put the FIRST item on the flap
+const unsigned long NEXT_ITEM_TIME   = 8000;   // time to put each next item
 const unsigned long ITEM_SETTLE_TIME = 1500;   // wait for item to rest on flap / soak the probe
+const unsigned long CAM_POLL_EVERY   = 1000;   // how often to ask the camera while waiting
+const unsigned long CAM_REFRESH_EVERY = 300000; // idle: re-learn empty flap every 5 min (if empty)
 const unsigned long BIN_UPLOAD_EVERY = 15000;
 const unsigned long WIFI_RETRY_EVERY = 10000;
 
-// Ultrasonic reliability on laptop USB power. The 5 V rail sags when the
-// servo or Wi-Fi pulls current, and then the HC-SR04s return no echo.
-// So: the servo is switched off between moves, sensors wait for the rail to
-// recover after the servo stops, only one sensor pings at a time, and each
-// reading takes the median of several tries.
-const int           US_TRIES          = 5;    // pings per reading
+// Ultrasonic reliability on USB power (see WIRING.md 1a)
+const int           US_TRIES          = 5;    // pings per reading (median)
 const unsigned long US_GAP_MS         = 60;   // pause between pings (and between sensors)
-const unsigned long US_AFTER_SERVO_MS = 300;  // wait this long after the servo stops
+const unsigned long US_AFTER_SERVO_MS = 300;  // wait this long after any servo stops
 const int           FLAP_CAL_TRIES    = 10;   // boot calibration attempts for the "eyes"
 
 // ------------------------------------------------------------------- PINS --
 // RC522 (SPI): SCK 18, MISO 19, MOSI 23
-#define RFID_SS_PIN    5
-#define RFID_RST_PIN   27
-// I2C LCD: SDA 21, SCL 22
-#define LCD_ADDR       0x27      // try 0x3F if screen stays blank
-#define SERVO_PIN      13
-#define BUZZER_PIN     4         // optional: leave unconnected if you have no buzzer
-// Ultrasonic HC-SR04 (ECHO is 5V -> use a 1k/2k voltage divider)
-#define WET_TRIG_PIN   32
-#define WET_ECHO_PIN   33
-#define DRY_TRIG_PIN   25
-#define DRY_ECHO_PIN   14
-// Ultrasonic #3 = the "eyes": sees waste on the flap (ECHO via 1k/2.2k divider too)
-#define ITEM_TRIG_PIN  26
-#define ITEM_ECHO_PIN  35        // input-only pin, fine for ECHO
-// Moisture sensor: AO must be on an ADC1 pin (ADC2 stops working with WiFi on)
-#define MOISTURE_PIN   34        // AO  (input-only, ADC1)
-#define MOISTURE_PWR   16        // VCC (powered only while reading: probes last longer)
+#define RFID_SS_PIN      5
+#define RFID_RST_PIN     27
+// I2C: SDA 21, SCL 22  (LCD + optional PCF8574)
+#define LCD_ADDR         0x27      // try 0x3F if screen stays blank
+#define PCF_ADDR         0x20      // PCF8574T board with A0-A2 all to GND
+#define SERVO_PIN        13        // flap MG996R
+#define WET_COMPACT_PIN  17        // WET compactor MG996R
+#define DRY_COMPACT_PIN  4         // DRY compactor MG996R
+#define BUZZER_PIN       2         // optional (unplug it if uploads ever fail)
+// Ultrasonic HC-SR04 (ECHO is 5V -> 1k/2.2k voltage divider)
+#define WET_TRIG_PIN     32
+#define WET_ECHO_PIN     33
+#define DRY_TRIG_PIN     25
+#define DRY_ECHO_PIN     14
+#define ITEM_TRIG_PIN    26        // ultrasonic #3 = the "eyes" above the flap
+#define ITEM_ECHO_PIN    35
+// Moisture sensor: AO on an ADC1 pin (ADC2 stops working with WiFi on)
+#define MOISTURE_PIN     34
+#define MOISTURE_PWR     16        // VCC switched: probe lasts longer
+// Metal
+#define METAL_PIN        39        // inductive sensor output, 10k pull-up to 3V3 (no internal pull-up)
+#define BEAM_PIN         15        // IR break-beam receiver (INPUT_PULLUP)
+
+// Fill LEDs on the PCF8574 (pin number on the board). LED + resistor from
+// 5V to the PCF pin: the pin pulls LOW to light it.
+// green < 50%, blue 50-69%, red >= 70%
+#define LED_WET_GREEN 0
+#define LED_WET_BLUE  1
+#define LED_WET_RED   2
+#define LED_DRY_GREEN 3
+#define LED_DRY_BLUE  4
+#define LED_DRY_RED   5
 
 // ---------------------------------------------------------------- OBJECTS --
 MFRC522 rfid(RFID_SS_PIN, RFID_RST_PIN);
 LiquidCrystal_I2C lcd(LCD_ADDR, 16, 2);
-Servo flap;
+Servo flap, wetPress, dryPress;
 
 int wetLevel = 0, dryLevel = 0;
 bool wetAlertSent = false, dryAlertSent = false;
-unsigned long lastBinUpload = 0;
-unsigned long lastWifiRetry = 0;
+unsigned long lastBinUpload = 0, lastWifiRetry = 0, lastMoisturePrint = 0;
 float flapEmptyCm = 0;      // ultrasonic #3 to the empty flap, measured at boot
-int   moistureDry = 4095;   // moisture reading of the dry, empty flap, measured at boot
-unsigned long lastMoisturePrint = 0;
+int   moistureDry = 4095;   // moisture of the dry, empty flap, measured at boot
 
 // ================================================================ HELPERS ==
 void beep(int times, int ms = 80) {
@@ -195,8 +234,7 @@ String jsonEscape(const String& s) {
 }
 
 // ============================================================== FIREBASE ==
-// true if the last firebase() call got an answer from the server (HTTP 200)
-bool firebaseOk = false;
+bool firebaseOk = false;   // true if the last firebase() call got HTTP 200
 
 // method: GET / PUT / PATCH / POST. Returns response body, "" on failure.
 String firebase(const char* method, const String& path, const String& body = "") {
@@ -226,10 +264,8 @@ void pushLog(const char* type, const String& text) {
            "\",\"time\":\"" + timeNow() + "\"}");
 }
 
-// Looks the card up live in Firebase /users, so a card registered on the
-// website works at the next tap (no UIDs in this sketch, no re-upload).
-// Returns the user's name, or "" if the card isn't registered.
-// Check firebaseOk afterwards: false means "no connection", not "unknown card".
+// Card looked up live in /users (registered on the Authority Portal).
+// "" = not registered. Check firebaseOk: false means "no connection".
 String getUserName(const String& uid) {
   String r = firebase("GET", "users/" + urlEncode(uid) + "/name");
   if (!firebaseOk) {                      // one retry: Wi-Fi/TLS hiccups happen
@@ -241,9 +277,7 @@ String getUserName(const String& uid) {
   return r.substring(1, r.length() - 1);  // strip JSON quotes
 }
 
-// Adds points atomically on the Firebase server (same as the website's
-// transaction), so a failed read can never overwrite a balance with 0.
-// Returns the new total, or -1 on failure.
+// Adds points on the server (atomic increment). Returns new total, -1 on failure.
 long addPoints(const String& uid, int delta) {
   String path = "users/" + urlEncode(uid) + "/points";
   String r = firebase("PUT", path, "{\".sv\":{\"increment\":" + String(delta) + "}}");
@@ -259,23 +293,74 @@ void uploadBinLevels() {
            "\"updated\":\"" + timeNow() + "\"}");
 }
 
-// ============================================================ ULTRASONIC ==
-unsigned long servoOffAt = 0;   // millis() when the servo was last switched off
-bool servoOn = false;
+// ================================================================ CAMERA ==
+// Talks to EcoStation_Camera over Wi-Fi. If the camera doesn't answer, the
+// station carries on with the ultrasonic only and tries the camera again later.
+String camAddr = "";
+unsigned long camRetryAt = 0;   // camera skipped until this time after a failure
 
-// One ping. Returns the distance in cm, or -1 if no echo came back.
+bool camReady() {
+  if (!USE_CAMERA || WiFi.status() != WL_CONNECTED) return false;
+  if (millis() < camRetryAt) return false;
+  if (camAddr.length()) return true;
+  if (strlen(CAM_IP)) { camAddr = CAM_IP; return true; }
+  IPAddress ip = MDNS.queryHost(CAM_NAME, 2000);
+  if (ip == IPAddress(0, 0, 0, 0)) {
+    Serial.println("[Cam] can't find \"ecocam\" - is it on? (or set CAM_IP)");
+    camRetryAt = millis() + 30000;
+    return false;
+  }
+  camAddr = ip.toString();
+  Serial.println("[Cam] found at " + camAddr);
+  return true;
+}
+
+String camGet(const char* path, int timeoutMs = 2500) {
+  if (!camReady()) return "";
+  WiFiClient client;
+  HTTPClient http;
+  http.setConnectTimeout(1500);
+  http.setTimeout(timeoutMs);
+  if (!http.begin(client, "http://" + camAddr + path)) return "";
+  int code = http.GET();
+  String r = (code == 200) ? http.getString() : "";
+  http.end();
+  if (code != 200) {
+    Serial.printf("[Cam] %s failed (%d) - trying again in 30 s\n", path, code);
+    camRetryAt = millis() + 30000;
+    if (!strlen(CAM_IP)) camAddr = "";       // look it up again next time (IP may change)
+  }
+  r.trim();
+  return r;
+}
+
+// 1 = camera sees an item, 0 = flap looks empty, -1 = no answer
+int camSeesItem() {
+  String r = camGet("/scan");
+  if (r.startsWith("ITEM=1")) return 1;
+  if (r.startsWith("ITEM=0")) return 0;
+  return -1;
+}
+
+bool camLearnEmpty() {
+  return camGet("/empty", 4000) == "OK";
+}
+
+// ============================================================ ULTRASONIC ==
+unsigned long servoOffAt = 0;   // millis() when a servo was last switched off
+bool servoOn = false;           // true while ANY servo is powered
+
 float pingOnce(int trig, int echo) {
   digitalWrite(trig, LOW);  delayMicroseconds(4);
   digitalWrite(trig, HIGH); delayMicroseconds(10);
   digitalWrite(trig, LOW);
-  long us = pulseIn(echo, HIGH, 30000);   // 30 ms timeout (~5 m)
+  long us = pulseIn(echo, HIGH, 30000);
   if (us <= 0) return -1;
   float cm = us * 0.0343 / 2.0;
-  return (cm < 2 || cm > 400) ? -1 : cm;  // outside the HC-SR04's range = bad
+  return (cm < 2 || cm > 400) ? -1 : cm;
 }
 
-// Median of up to US_TRIES good pings. fallback: value returned when none came back.
-// Never pings while the servo is powered, and waits for the 5 V rail to recover.
+// Median of up to US_TRIES good pings. Never pings while a servo is powered.
 float readDistanceCm(int trig, int echo, float fallback = BIN_DEPTH_CM) {
   if (servoOn) return fallback;
   unsigned long since = millis() - servoOffAt;
@@ -284,12 +369,12 @@ float readDistanceCm(int trig, int echo, float fallback = BIN_DEPTH_CM) {
   float good[US_TRIES];
   int n = 0;
   for (int i = 0; i < US_TRIES; i++) {
-    delay(US_GAP_MS);                      // also keeps sensors from hearing each other
+    delay(US_GAP_MS);
     float cm = pingOnce(trig, echo);
     if (cm > 0) good[n++] = cm;
   }
-  if (n == 0) return fallback;             // no echo at all
-  for (int i = 1; i < n; i++) {            // sort, then take the middle value
+  if (n == 0) return fallback;
+  for (int i = 1; i < n; i++) {
     float v = good[i]; int j = i - 1;
     while (j >= 0 && good[j] > v) { good[j + 1] = good[j]; j--; }
     good[j + 1] = v;
@@ -302,12 +387,23 @@ int toPercent(float distance) {
   return constrain((int)pct, 0, 100);
 }
 
+// ============================================================ FILL LEDS ==
+void setFillLeds() {
+  if (!USE_FILL_LEDS) return;
+  uint8_t on = 0;                                   // bits of LEDs to light
+  on |= 1 << (wetLevel >= COMPACT_AT_PERCENT ? LED_WET_RED : wetLevel >= 50 ? LED_WET_BLUE : LED_WET_GREEN);
+  on |= 1 << (dryLevel >= COMPACT_AT_PERCENT ? LED_DRY_RED : dryLevel >= 50 ? LED_DRY_BLUE : LED_DRY_GREEN);
+  Wire.beginTransmission(PCF_ADDR);
+  Wire.write((uint8_t)~on);                         // LOW = LED on
+  Wire.endTransmission();
+}
+
 void updateBinLevels() {
   wetLevel = toPercent(readDistanceCm(WET_TRIG_PIN, WET_ECHO_PIN));
   dryLevel = toPercent(readDistanceCm(DRY_TRIG_PIN, DRY_ECHO_PIN));
   Serial.printf("[Bins] wet=%d%% dry=%d%%\n", wetLevel, dryLevel);
+  setFillLeds();
 
-  // One alert per overflow; reset once the bin is emptied
   if (wetLevel >= FULL_ALERT_PERCENT && !wetAlertSent) {
     pushLog("alert", String(STATION_ID) + " - WET bin is " + wetLevel + "% full. Please empty.");
     wetAlertSent = true;
@@ -319,104 +415,207 @@ void updateBinLevels() {
   } else if (dryLevel < FULL_ALERT_PERCENT - 20) dryAlertSent = false;
 }
 
+// ================================================================ SERVOS ==
+// PWM only while moving: a detached MG996R draws almost nothing, which keeps
+// the 5 V rail clean for the ultrasonics. Only ONE servo is ever powered.
+void servoStart(Servo& s, int pin, int angle) {
+  s.setPeriodHertz(50);
+  s.attach(pin, SERVO_MIN_US, SERVO_MAX_US);
+  s.write(angle);
+  servoOn = true;
+}
+
+void servoStop(Servo& s, int pin) {
+  delay(150);                                    // let it finish the last step
+  s.detach();
+  pinMode(pin, OUTPUT); digitalWrite(pin, LOW);
+  servoOn = false;
+  servoOffAt = millis();
+}
+
+// One degree at a time: smaller current spikes, gentler on the gears
+void sweep(Servo& s, int& angle, int target, int stepMs) {
+  int step = (target > angle) ? 1 : -1;
+  while (angle != target) {
+    angle += step;
+    s.write(angle);
+    delay(stepMs);
+  }
+}
+
+int flapAngle = SERVO_CENTER;
+
+void tipFlap(bool wet) {
+  servoStart(flap, SERVO_PIN, flapAngle);
+  sweep(flap, flapAngle, wet ? SERVO_WET : SERVO_DRY, SERVO_STEP_MS);
+  delay(800);                                    // let the waste slide off
+  sweep(flap, flapAngle, SERVO_CENTER, SERVO_STEP_MS);
+  servoStop(flap, SERVO_PIN);
+}
+
+// ============================================================ COMPACTORS ==
+struct Compactor {
+  const char* name;
+  Servo* servo;
+  int pin, park, press;
+  int* level;
+  int tries;        // presses since the bin was last below COMPACT_AT_PERCENT
+  bool locked;      // "check bin": wait until it's emptied
+};
+Compactor wetC = { "WET", &wetPress, WET_COMPACT_PIN, WET_PARK, WET_PRESS, &wetLevel, 0, false };
+Compactor dryC = { "DRY", &dryPress, DRY_COMPACT_PIN, DRY_PARK, DRY_PRESS, &dryLevel, 0, false };
+
+void pressOnce(Compactor& c) {
+  int angle = c.park;
+  lcdShow("Compacting " + String(c.name), "Please wait...");
+  Serial.printf("[Compactor] %s press (fill %d%%)\n", c.name, *c.level);
+  servoStart(*c.servo, c.pin, angle);
+  sweep(*c.servo, angle, c.press, COMPACT_STEP_MS);
+  delay(COMPACT_HOLD_MS);
+  sweep(*c.servo, angle, c.park, COMPACT_STEP_MS);
+  servoStop(*c.servo, c.pin);
+}
+
+// Parks each plate once at boot so they start in a known place
+void parkCompactors() {
+  if (!USE_COMPACTORS) return;
+  servoStart(wetPress, WET_COMPACT_PIN, WET_PARK); delay(500); servoStop(wetPress, WET_COMPACT_PIN);
+  servoStart(dryPress, DRY_COMPACT_PIN, DRY_PARK); delay(500); servoStop(dryPress, DRY_COMPACT_PIN);
+}
+
+// Called only when no session is running. WET first, one at a time.
+// Returns true if a compactor moved.
+bool checkCompactor(Compactor& c) {
+  if (*c.level < COMPACT_AT_PERCENT) {           // below 70%: all good
+    c.tries = 0;
+    if (c.locked && *c.level < COMPACT_AT_PERCENT - 20) {
+      c.locked = false;                          // bin was emptied
+      Serial.printf("[Compactor] %s unlocked (bin emptied)\n", c.name);
+    }
+    return false;
+  }
+  if (c.locked) return false;
+  if (c.tries >= COMPACT_MAX_TRIES) {            // pressed twice and still >= 70%
+    c.locked = true;
+    lcdShow("Compactor", "check " + String(c.name) + " bin");
+    pushLog("alert", String(STATION_ID) + " - " + c.name + " compactor: bin still " +
+            String(*c.level) + "% after pressing. Please check / empty.");
+    beep(3, 200);
+    delay(3000);
+    return false;
+  }
+  pressOnce(c);
+  c.tries++;
+  updateBinLevels();
+  uploadBinLevels();
+  pushLog("alert", String(STATION_ID) + " - " + c.name + " bin compacted, now " + String(*c.level) + "%");
+  return true;
+}
+
+void runCompactors() {
+  if (!USE_COMPACTORS) return;
+  if (checkCompactor(wetC)) { lcdIdle(); return; }   // one per check
+  if (checkCompactor(dryC)) lcdIdle();
+}
+
 // ===================================================== ITEM + MOISTURE ==
-// Distance from ultrasonic #3 to whatever is on the flap
 float flapDistanceCm() {
   return readDistanceCm(ITEM_TRIG_PIN, ITEM_ECHO_PIN, flapEmptyCm);
 }
 
-// An item counts only if ITEM_CONFIRM_READS readings in a row are closer than
-// the empty flap. One stray echo (or a missed echo) is not enough.
-bool itemOnFlap() {
+bool ultrasonicSeesItem() {
   float limit = flapEmptyCm - ITEM_MIN_HEIGHT_CM;
   for (int i = 0; i < ITEM_CONFIRM_READS; i++) {
-    float cm = flapDistanceCm();               // no echo -> returns flapEmptyCm (= nothing there)
-    if (cm >= limit) {
-      if (i > 0) Serial.printf("[Flap] stray echo ignored (%d of %d close), now=%.1f cm\n", i, ITEM_CONFIRM_READS, cm);
-      return false;
-    }
-    Serial.printf("[Flap] close reading %d/%d: now=%.1f cm  empty=%.1f cm  item-below=%.1f cm\n",
-                  i + 1, ITEM_CONFIRM_READS, cm, flapEmptyCm, limit);
+    float cm = flapDistanceCm();               // no echo -> flapEmptyCm (= nothing there)
+    if (cm >= limit) return false;
+    Serial.printf("[Flap] close reading %d/%d: now=%.1f cm  empty=%.1f cm\n",
+                  i + 1, ITEM_CONFIRM_READS, cm, flapEmptyCm);
   }
   return true;
 }
 
-// Average of 16 readings, 0 (very wet) .. 4095 (bone dry)
+// Ultrasonic first (fast); camera too, when asked (askCam)
+bool itemOnFlap(bool askCam) {
+  if (ultrasonicSeesItem()) return true;
+  if (askCam && camSeesItem() == 1) { Serial.println("[Cam] item seen by camera"); return true; }
+  return false;
+}
+
 int readMoisture() {
   digitalWrite(MOISTURE_PWR, HIGH);
-  delay(100);                                    // let the module settle
+  delay(100);
   long sum = 0;
   for (int i = 0; i < 16; i++) { sum += analogRead(MOISTURE_PIN); delay(5); }
   digitalWrite(MOISTURE_PWR, LOW);
   return sum / 16;
 }
 
-// Waits up to DEPOSIT_TIME for an item, then decides.
-// Returns "WET", "DRY" or "NONE" (nothing put on the flap).
-String detectWaste(int& moisture) {
-  unsigned long start = millis();
+bool metalOnFlap() {
+  if (!USE_METAL) return false;
+  int hits = 0;
+  for (int i = 0; i < 10; i++) { if (digitalRead(METAL_PIN) == METAL_LEVEL) hits++; delay(20); }
+  return hits >= 6;                              // most of 10 reads say metal
+}
+
+// Waits up to waitMs for an item, then decides.
+// Returns "WET", "DRY", "METAL" or "NONE" (nothing put on the flap).
+String detectWaste(unsigned long waitMs, int itemNo) {
+  unsigned long start = millis(), lastCam = 0;
   int shown = -1;
   bool seen = false;
-  while (millis() - start < DEPOSIT_TIME) {
-    int left = (DEPOSIT_TIME - (millis() - start) + 999) / 1000;
-    if (left != shown) { lcdShow("Put waste on", "the flap... " + String(left) + "s"); shown = left; }
-    if (itemOnFlap()) { seen = true; break; }
+  while (millis() - start < waitMs) {
+    int left = (waitMs - (millis() - start) + 999) / 1000;
+    if (left != shown) {
+      lcdShow(itemNo == 1 ? "Put waste on" : "Item " + String(itemNo) + "? Put it", "the flap... " + String(left) + "s");
+      shown = left;
+    }
+    bool askCam = millis() - lastCam > CAM_POLL_EVERY;
+    if (askCam) lastCam = millis();
+    if (itemOnFlap(askCam)) { seen = true; break; }
+    if (metalOnFlap()) { seen = true; break; }   // a flat can may be too low for the eyes
   }
   if (!seen) return "NONE";
 
   lcdShow("Item detected", "Checking...");
   delay(ITEM_SETTLE_TIME);
-  if (!itemOnFlap()) return "NONE";              // taken back off
+  if (metalOnFlap()) return "METAL";
+  if (!itemOnFlap(true)) return "NONE";          // taken back off
 
-  // Take the wettest of 5 reads over ~1 s: a whole fruit only lightly touches the probe.
-  moisture = readMoisture();
+  // Wettest of 5 reads over ~1 s: a whole fruit only lightly touches the probe
+  int moisture = readMoisture();
   for (int i = 0; i < 4; i++) { delay(100); moisture = min(moisture, readMoisture()); }
   Serial.printf("[Moisture] item=%d dry-flap=%d wet-below=%d\n",
                 moisture, moistureDry, moistureDry - MOISTURE_DROP);
   return (moisture < moistureDry - MOISTURE_DROP) ? "WET" : "DRY";
 }
 
-int flapAngle = SERVO_CENTER;
-
-// Servo power: PWM only while moving. With no pulses the MG996R stops holding
-// and draws almost no current, which keeps the supply clean for the ultrasonics.
-void servoStart() {
-  if (servoOn) return;
-  flap.setPeriodHertz(50);
-  flap.attach(SERVO_PIN, SERVO_MIN_US, SERVO_MAX_US);   // MG996R
-  flap.write(flapAngle);
-  servoOn = true;
-}
-
-void servoStop() {
-  if (!servoOn) return;
-  delay(150);                                    // let it finish the last step
-  flap.detach();
-  pinMode(SERVO_PIN, OUTPUT); digitalWrite(SERVO_PIN, LOW);
-  servoOn = false;
-  servoOffAt = millis();
-}
-
-// Moves one degree at a time: smaller current spikes (no brown-outs) and less
-// shock on the servo's gears than jumping straight to the angle.
-void moveFlap(int target) {
-  int step = (target > flapAngle) ? 1 : -1;
-  while (flapAngle != target) {
-    flapAngle += step;
-    flap.write(flapAngle);
-    delay(SERVO_STEP_MS);
+// Metal: flap stays level, user moves it to the side tray. The beam only
+// counts while armed, so throwing paper straight in gives nothing.
+bool metalToTray() {
+  beep(1);
+  int idle = digitalRead(BEAM_PIN);              // beam state when nothing is falling
+  unsigned long start = millis();
+  int shown = -1;
+  while (millis() - start < METAL_DROP_TIME) {
+    int left = (METAL_DROP_TIME - (millis() - start) + 999) / 1000;
+    if (left != shown) { lcdShow("METAL! Put it in", "side tray... " + String(left) + "s"); shown = left; }
+    if (digitalRead(BEAM_PIN) != idle) {
+      delay(5);
+      if (digitalRead(BEAM_PIN) != idle) return true;   // still broken: real drop
+    }
   }
+  return false;
 }
 
-void sortItem(bool wet) {
-  servoStart();
-  moveFlap(wet ? SERVO_WET : SERVO_DRY);
-  delay(800);                                     // let the waste slide off
-  moveFlap(SERVO_CENTER);
-  servoStop();                                    // no holding current between items
+// After a tip: if the eyes or camera still see something, tip once more
+void checkFlapEmpty(bool wet) {
+  if (!itemOnFlap(true)) return;
+  Serial.println("[Flap] still something on the flap - tipping again");
+  lcdShow("Flap not empty", "Tipping again...");
+  tipFlap(wet);
 }
 
-// Measures the empty flap with the "eyes". Tries several times before giving up.
+// Measures the empty flap with the "eyes". Tries several times.
 bool calibrateFlap() {
   for (int i = 0; i < FLAP_CAL_TRIES; i++) {
     float cm = readDistanceCm(ITEM_TRIG_PIN, ITEM_ECHO_PIN, 0);
@@ -436,26 +635,27 @@ void setup() {
   pinMode(DRY_TRIG_PIN, OUTPUT); pinMode(DRY_ECHO_PIN, INPUT);
   pinMode(ITEM_TRIG_PIN, OUTPUT); pinMode(ITEM_ECHO_PIN, INPUT);
   pinMode(MOISTURE_PWR, OUTPUT); digitalWrite(MOISTURE_PWR, LOW);
-  analogSetPinAttenuation(MOISTURE_PIN, ADC_11db);  // full 0..3.3 V range
+  pinMode(METAL_PIN, INPUT);                     // external 10k pull-up to 3V3
+  pinMode(BEAM_PIN, INPUT_PULLUP);
+  analogSetPinAttenuation(MOISTURE_PIN, ADC_11db);
 
+  Wire.begin();
   lcd.init(); lcd.backlight();
   lcdShow("Smart Eco", "Station booting");
 
-  flapAngle = SERVO_CENTER;
-  servoStart();                                  // centre the flap once...
-  delay(500);
-  servoStop();                                   // ...then switch the servo off
+  // Park every servo once, one at a time, then switch them off
+  servoStart(flap, SERVO_PIN, SERVO_CENTER); delay(500); servoStop(flap, SERVO_PIN);
+  parkCompactors();
 
   SPI.begin();
   rfid.PCD_Init();
 
-  // Empty-flap reference: height for ultrasonic #3, dry value for moisture
   lcdShow("Keep flap empty", "Calibrating...");
   delay(1000);
   bool flapOk = calibrateFlap();
   moistureDry = readMoisture();
   Serial.printf("[Flap] empty=%.1f cm  moisture dry=%d\n", flapEmptyCm, moistureDry);
-  if (!flapOk) {                                 // keeps retrying in loop()
+  if (!flapOk) {
     lcdShow("Item sensor?", "Retrying...");
     Serial.println("[Flap] ultrasonic #3 gave no reading - will keep retrying every 5 s");
     beep(3, 300);
@@ -463,17 +663,28 @@ void setup() {
   }
 
   lcdShow("Connecting WiFi", WIFI_SSID);
+  WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  WiFi.setTxPower(WIFI_POWER_11dBm);   // smaller current spikes on USB power; plenty for a nearby router/hotspot
+  WiFi.setTxPower(WIFI_POWER_11dBm);   // smaller current spikes on USB power
   for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) delay(500);
   if (WiFi.status() == WL_CONNECTED) {
     Serial.println("WiFi OK: " + WiFi.localIP().toString());
     configTime(19800, 0, "pool.ntp.org");            // IST (UTC+5:30)
+    MDNS.begin("ecostation");                        // needed to find "ecocam"
     lcdShow("WiFi connected", WiFi.localIP().toString());
   } else {
     lcdShow("WiFi FAILED", "Offline mode");
   }
   delay(1500);
+
+  // Camera: learn the empty flap (flap is empty right now)
+  if (USE_CAMERA) {
+    lcdShow("Camera...", "");
+    bool camOk = camLearnEmpty();
+    Serial.println(camOk ? "[Cam] OK, empty flap learned" : "[Cam] not answering - ultrasonic only for now");
+    lcdShow(camOk ? "Camera OK" : "Camera offline", camOk ? camAddr : "Eyes only");
+    delay(1500);
+  }
 
   // Boot check: prove the database link works before users arrive
   updateBinLevels();
@@ -493,7 +704,7 @@ void setup() {
 // ================================================================== LOOP ==
 void loop() {
   if (WiFi.status() != WL_CONNECTED && millis() - lastWifiRetry > WIFI_RETRY_EVERY) {
-    WiFi.reconnect();                                // retry every 10 s, not every loop
+    WiFi.reconnect();
     lastWifiRetry = millis();
   }
 
@@ -501,7 +712,7 @@ void loop() {
   static unsigned long lastCalTry = 0;
   if (flapEmptyCm < 3 && millis() - lastCalTry > 5000) {
     lastCalTry = millis();
-    float cm = readDistanceCm(ITEM_TRIG_PIN, ITEM_ECHO_PIN, 0);  // one quick try, so cards still work
+    float cm = readDistanceCm(ITEM_TRIG_PIN, ITEM_ECHO_PIN, 0);
     if (cm >= 3) {
       flapEmptyCm = cm;
       Serial.printf("[Flap] calibrated late: empty=%.1f cm\n", flapEmptyCm);
@@ -509,17 +720,27 @@ void loop() {
     }
   }
 
-  // Periodic fill-level report (LCD + website)
+  // Fill levels (LCD + website + LEDs), then compactors - only when idle
   if (millis() - lastBinUpload > BIN_UPLOAD_EVERY) {
     updateBinLevels();
     uploadBinLevels();
     lastBinUpload = millis();
     lcdIdle();
+    runCompactors();
+  }
+
+  // Camera: keep its "empty flap" picture fresh as the room light changes
+  static unsigned long lastCamRefresh = 0;
+  if (USE_CAMERA && millis() - lastCamRefresh > CAM_REFRESH_EVERY) {
+    lastCamRefresh = millis();
+    if (!ultrasonicSeesItem() && camSeesItem() == 0) camLearnEmpty();
   }
 
   if (MOISTURE_DEBUG && millis() - lastMoisturePrint > 2000) {
-    Serial.printf("[Moisture] now=%d dry-flap=%d (WET below %d)  flap=%.1f cm\n",
-                  readMoisture(), moistureDry, moistureDry - MOISTURE_DROP, flapDistanceCm());
+    Serial.printf("[Moisture] now=%d dry-flap=%d (WET below %d)  flap=%.1f cm  metal=%d beam=%d\n",
+                  readMoisture(), moistureDry, moistureDry - MOISTURE_DROP, flapDistanceCm(),
+                  USE_METAL ? (digitalRead(METAL_PIN) == METAL_LEVEL) : -1,
+                  USE_METAL ? digitalRead(BEAM_PIN) : -1);
     lastMoisturePrint = millis();
   }
 
@@ -533,7 +754,7 @@ void loop() {
   lcdShow("Card detected", "Checking...");
   String name = getUserName(uid);
 
-  if (name == "" && !firebaseOk) {                  // couldn't ask the database
+  if (name == "" && !firebaseOk) {
     lcdShow("No connection", "Try again");
     Serial.println("[Firebase] lookup failed - check WiFi / rules");
     beep(2, 300);
@@ -541,10 +762,7 @@ void loop() {
     lcdIdle();
     return;
   }
-
-  if (name == "") {                                 // database says: not registered
-    // UID stays on screen so it can be typed into the website. The portal
-    // also lists it under "Cards tapped but not registered" from this log.
+  if (name == "") {
     lcdShow("Not registered", lcdUid(uid));
     Serial.println("[RFID] Not registered: " + uid + "  -> register it on the Authority Portal");
     beep(3, 150);
@@ -554,50 +772,70 @@ void loop() {
     return;
   }
 
-  // ---- 2. User puts waste on the flap
   lcdShow("Hi " + name, "Put waste in");
   beep(1);
   pushLog("scan", name + " (" + uid + ") scanned at " + STATION_ID);
   delay(1200);
 
-  // ---- 3. Detect the waste: ultrasonic #3 sees it, moisture decides
-  int moisture = -1;
-  String type = detectWaste(moisture);
-  if (type == "NONE") {                            // nothing put on the flap -> no points
+  // ---- 2. Session: up to MAX_ITEMS items, one at a time
+  int items = 0, wetN = 0, dryN = 0, metalN = 0, points = 0;
+  while (items < MAX_ITEMS) {
+    String type = detectWaste(items == 0 ? DEPOSIT_TIME : NEXT_ITEM_TIME, items + 1);
+    if (type == "NONE") break;
+
+    if (type == "METAL") {
+      if (metalToTray()) {
+        metalN++; items++; points += POINTS_PER_METAL;
+        lcdShow("Metal OK!", "+" + String(POINTS_PER_METAL) + " pts");
+        beep(2);
+      } else {
+        lcdShow("No metal drop", "No points");
+        beep(2, 200);
+      }
+      delay(1500);
+      continue;
+    }
+
+    bool wet = (type == "WET");
+    updateBinLevels();
+    if ((wet ? wetLevel : dryLevel) >= 100) {
+      lcdShow(wet ? "WET bin FULL" : "DRY bin FULL", "Item not sorted");
+      beep(3, 200);
+      pushLog("alert", String(STATION_ID) + " - " + type + " bin full, item rejected");
+      delay(3000);
+      break;
+    }
+
+    lcdShow("Detected: " + type, wet ? "-> Wet bin" : "-> Dry bin");
+    tipFlap(wet);
+    checkFlapEmpty(wet);
+    items++; points += POINTS_PER_ITEM;
+    if (wet) wetN++; else dryN++;
+    lcdShow("+" + String(POINTS_PER_ITEM) + " pts  (" + String(items) + "/" + String(MAX_ITEMS) + ")",
+            "Session: " + String(points));
+    beep(1);
+    delay(1200);
+  }
+
+  // ---- 3. Save points ONCE for the whole session
+  if (points == 0) {
     lcdShow("No waste seen", "No points given");
     beep(2, 200);
     pushLog("scan", name + " (" + uid + ") - no item detected, no points");
-    delay(2500);
-    lcdIdle();
-    return;
-  }
-  bool wet = (type == "WET");
-
-  // ---- 4. Check target bin isn't full, then sort
-  updateBinLevels();
-  if ((wet ? wetLevel : dryLevel) >= 100) {
-    lcdShow(wet ? "WET bin FULL" : "DRY bin FULL", "Item not sorted");
-    beep(3, 200);
-    pushLog("alert", String(STATION_ID) + " - " + type + " bin full, item rejected");
-    delay(3000);
-    lcdIdle();
-    return;
-  }
-
-  lcdShow("Detected: " + type, wet ? "-> Wet bin" : "-> Dry bin");
-  sortItem(wet);
-
-  // ---- 5. Reward
-  long total = addPoints(uid, POINTS_PER_ITEM);
-  if (total >= 0) {
-    lcdShow("+" + String(POINTS_PER_ITEM) + " points!", "Total: " + String(total));
-    pushLog("reward", name + " earned +" + String(POINTS_PER_ITEM) + " pts (" + type + " waste)");
   } else {
-    lcdShow("Sorted: " + type, "Points sync fail");
+    long total = addPoints(uid, points);
+    String what = String(wetN) + " wet, " + String(dryN) + " dry, " + String(metalN) + " metal";
+    if (total >= 0) {
+      lcdShow("+" + String(points) + " points!", "Total: " + String(total));
+      pushLog("reward", name + " earned +" + String(points) + " pts (" + what + ")");
+    } else {
+      lcdShow("Sorted " + String(items) + " items", "Points sync fail");
+      pushLog("alert", String(STATION_ID) + " - points NOT saved for " + name + " (+" + String(points) + ")");
+    }
+    beep(2);
   }
-  beep(2);
 
-  // ---- 6. Report new fill levels immediately
+  // ---- 4. Report new fill levels immediately
   updateBinLevels();
   uploadBinLevels();
   lastBinUpload = millis();
