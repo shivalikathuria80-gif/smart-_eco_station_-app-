@@ -254,16 +254,17 @@ runs on the Uno with the same pins.
 
 | From | To |
 |---|---|
-| Panel + | 30 kΩ resistor → **A0** → 7.5 kΩ resistor → GND |
+| Panel + | 33 kΩ resistor → **A0** → 7.5 kΩ resistor → GND |
 | Panel − | Nano GND |
 | (optional) 100 nF capacitor | A0 to GND |
 | LCD 3 VCC / GND | 5V / GND |
 | LCD 3 SDA / SCL | **A4 / A5** |
 | Nano power | its USB cable |
 
-- A ready "voltage sensor module" (red board, S + −) has these resistors inside: panel to its
-  screw terminals, **S → A0**, **− → GND**, leave + empty.
-- With 30 k / 7.5 k it can measure up to 25 V. **Never connect the panel straight to A0.**
+- Colour bands: **33 kΩ = orange-orange-orange-gold**, **7.5 kΩ = violet-green-red-gold**.
+- With 33 k / 7.5 k it can measure up to about 27 V. **Never connect the panel straight to A0.**
+- Using a ready "voltage sensor module" (red board, S + −) instead? It has 30 k / 7.5 k inside,
+  so set `R1_OHMS` to `30000.0`. Panel to its screw terminals, **S → A0**, **− → GND**, leave + empty.
 - Set `PANEL_RATED_V` in the sketch to your panel's voltage (6 V is a guess).
 - Check it with a multimeter and set `CALIBRATION` if the LCD is off.
 

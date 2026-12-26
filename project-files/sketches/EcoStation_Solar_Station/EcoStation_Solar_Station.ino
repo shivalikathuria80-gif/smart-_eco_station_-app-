@@ -13,19 +13,21 @@
  *  The same code also runs on an Arduino Uno (same pins: A0, A4, A5).
  *
  *  ---- WIRING -----------------------------------------------------------------
- *   Panel +  -> R1 (30 k) -> A0 -> R2 (7.5 k) -> GND
+ *   Panel +  -> R1 (33 k) -> A0 -> R2 (7.5 k) -> GND
+ *              33 k  = orange-orange-orange-gold
+ *              7.5 k = violet-green-red-gold
  *   Panel -  -> GND  (Nano GND)
  *   Optional: 100 nF capacitor from A0 to GND (steadier reading)
  *   LCD (I2C backpack):  VCC -> 5V,  GND -> GND,  SDA -> A4,  SCL -> A5
  *   Nano power: its USB cable
  *
- *   A ready "voltage sensor module" (the small red board with S, +, -) has
- *   exactly these resistors inside: panel to its VCC/GND screw terminals,
- *   S -> A0, - -> GND. Leave its + pin empty.
+ *   With 33 k / 7.5 k the Nano can measure up to about 27 V, so a 6 V, 9 V,
+ *   12 V or 18 V panel is safe. NEVER connect the panel straight to A0 without
+ *   the resistors: anything above 5 V on A0 damages the Nano.
  *
- *   With 30 k / 7.5 k the Nano can measure up to 25 V, so a 6 V, 9 V, 12 V or
- *   18 V panel is safe. NEVER connect the panel straight to A0 without the
- *   resistors: anything above 5 V on A0 damages the Nano.
+ *   Using a ready "voltage sensor module" (small red board with S, +, -)
+ *   instead? It has 30 k / 7.5 k inside: set R1_OHMS to 30000.0. Panel to its
+ *   VCC/GND screw terminals, S -> A0, - -> GND, leave its + pin empty.
  *   Different resistors? Change R1_OHMS and R2_OHMS below.
  *
  *  ---- CHECK IT ---------------------------------------------------------------
@@ -42,7 +44,7 @@
 #include <LiquidCrystal_I2C.h>
 
 // ---------------------------------------------------------------- SETTINGS --
-const float R1_OHMS       = 30000.0;   // panel + side
+const float R1_OHMS       = 33000.0;   // panel + side (30000.0 for the red module)
 const float R2_OHMS       = 7500.0;    // GND side
 const float PANEL_RATED_V = 6.0;       // the voltage printed on your panel (open-circuit if given)
 const float CALIBRATION   = 1.000;     // multimeter / LCD, see "CHECK IT" above
