@@ -13,20 +13,21 @@
  *  The same code also runs on an Arduino Uno (same pins: A0, A4, A5).
  *
  *  ---- WIRING -----------------------------------------------------------------
- *   Panel +  -> R1 (33 k) -> A0 -> R2 (7.5 k) -> GND
- *              33 k  = orange-orange-orange-gold
- *              7.5 k = violet-green-red-gold
+ *   Panel +  -> R1 (10 k) -> A0 -> R2 (2.2 k) -> GND
+ *              10 k  = brown-black-orange
+ *              2.2 k = red-red-red      (the same ones the ultrasonic dividers use)
  *   Panel -  -> GND  (Nano GND)
  *   Optional: 100 nF capacitor from A0 to GND (steadier reading)
  *   LCD (I2C backpack):  VCC -> 5V,  GND -> GND,  SDA -> A4,  SCL -> A5
  *   Nano power: its USB cable
  *
- *   With 33 k / 7.5 k the Nano can measure up to about 27 V, so a 6 V, 9 V,
- *   12 V or 18 V panel is safe. NEVER connect the panel straight to A0 without
+ *   With 10 k / 2.2 k the Nano can measure up to about 27 V, so a 6 V, 9 V,
+ *   12 V or 18 V panel is safe. No 2.2 k? Use a 1 k (brown-black-red) and set
+ *   R2_OHMS to 1000.0 (range then about 55 V, still fine). NEVER connect the panel straight to A0 without
  *   the resistors: anything above 5 V on A0 damages the Nano.
  *
  *   Using a ready "voltage sensor module" (small red board with S, +, -)
- *   instead? It has 30 k / 7.5 k inside: set R1_OHMS to 30000.0. Panel to its
+ *   instead? It has 30 k / 7.5 k inside: set R1_OHMS 30000.0, R2_OHMS 7500.0. Panel to its
  *   VCC/GND screw terminals, S -> A0, - -> GND, leave its + pin empty.
  *   Different resistors? Change R1_OHMS and R2_OHMS below.
  *
@@ -44,8 +45,8 @@
 #include <LiquidCrystal_I2C.h>
 
 // ---------------------------------------------------------------- SETTINGS --
-const float R1_OHMS       = 33000.0;   // panel + side (30000.0 for the red module)
-const float R2_OHMS       = 7500.0;    // GND side
+const float R1_OHMS       = 10000.0;   // panel + side (red module: 30000.0)
+const float R2_OHMS       = 2200.0;    // GND side (1 k instead? 1000.0; red module: 7500.0)
 const float PANEL_RATED_V = 6.0;       // the voltage printed on your panel (open-circuit if given)
 const float CALIBRATION   = 1.000;     // multimeter / LCD, see "CHECK IT" above
 const bool  SERIAL_PLOT   = true;      // prints "Solar_V:5.84" every 0.5 s (Tools > Serial Plotter)

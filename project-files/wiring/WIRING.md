@@ -254,17 +254,19 @@ runs on the Uno with the same pins.
 
 | From | To |
 |---|---|
-| Panel + | 33 kΩ resistor → **A0** → 7.5 kΩ resistor → GND |
+| Panel + | 10 kΩ resistor → **A0** → 2.2 kΩ resistor → GND |
 | Panel − | Nano GND |
 | (optional) 100 nF capacitor | A0 to GND |
 | LCD 3 VCC / GND | 5V / GND |
 | LCD 3 SDA / SCL | **A4 / A5** |
 | Nano power | its USB cable |
 
-- Colour bands: **33 kΩ = orange-orange-orange-gold**, **7.5 kΩ = violet-green-red-gold**.
-- With 33 k / 7.5 k it can measure up to about 27 V. **Never connect the panel straight to A0.**
+- Colour bands: **10 kΩ = brown-black-orange**, **2.2 kΩ = red-red-red** (the same values the
+  build already uses for the inductive pull-up and the ultrasonic dividers).
+- With 10 k / 2.2 k it can measure up to about 27 V. **Never connect the panel straight to A0.**
+- No 2.2 kΩ? Use a 1 kΩ (brown-black-red) and set `R2_OHMS` to `1000.0` (range about 55 V).
 - Using a ready "voltage sensor module" (red board, S + −) instead? It has 30 k / 7.5 k inside,
-  so set `R1_OHMS` to `30000.0`. Panel to its screw terminals, **S → A0**, **− → GND**, leave + empty.
+  so set `R1_OHMS` to `30000.0` and `R2_OHMS` to `7500.0`. Panel to its screw terminals, **S → A0**, **− → GND**, leave + empty.
 - Set `PANEL_RATED_V` in the sketch to your panel's voltage (6 V is a guess).
 - Check it with a multimeter and set `CALIBRATION` if the LCD is off.
 
