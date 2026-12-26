@@ -459,6 +459,7 @@
       <li><button onclick="switchPage('leaderboard', this)"><i class="fa-solid fa-trophy"></i> Leaderboard</button></li>
       <li><button onclick="switchPage('rewards', this)"><i class="fa-solid fa-gift"></i> Rewards</button></li>
       <li><button onclick="switchPage('about', this)"><i class="fa-solid fa-circle-info"></i> About</button></li>
+      <li><button onclick="switchPage('models', this)"><i class="fa-solid fa-cube"></i> Models</button></li>
       <li><button id="authNavBtn" onclick="switchPage('auth', this)"><i class="fa-solid fa-user"></i> <span id="authNavLabel">Sign In</span></button></li>
     </ul>
   </nav>
@@ -804,6 +805,53 @@
     </div>
 
     <!-- PAGE: AUTH -->
+    <!-- PAGE: 3D MODELS -->
+    <div id="models" class="page">
+      <style>
+        .models-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1.5rem; }
+        .models-tabs button { min-height: 44px; padding: 0 1.1rem; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: background-color .2s, border-color .2s, color .2s; }
+        .models-tabs button:hover { border-color: var(--lime); }
+        .models-tabs button[aria-selected="true"] { background: var(--lime); border-color: var(--lime); color: #07140f; }
+        .models-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1rem; margin-top: 1rem; }
+        .model-stage { position: relative; height: min(68vh, 560px); border-radius: var(--r-lg); border: 1px solid var(--line); overflow: hidden;
+          background: radial-gradient(70% 70% at 50% 35%, rgba(30,138,90,0.22), rgba(7,20,15,0.9)); }
+        .model-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+        .model-status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.95rem; pointer-events: none; text-align: center; padding: 1rem; }
+        .model-hint { position: absolute; left: 1rem; bottom: 0.8rem; font-size: 0.78rem; color: var(--muted); pointer-events: none; }
+        .model-tools { position: absolute; right: 0.8rem; top: 0.8rem; display: flex; gap: 0.4rem; }
+        .model-tools button { width: 44px; height: 44px; border-radius: 0.8rem; border: 1px solid var(--line-2); background: rgba(7,20,15,0.7); color: var(--ink); cursor: pointer; }
+        .model-tools button:hover, .model-tools button[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); }
+        .model-info h3 { font-size: 1.15rem; }
+        .model-info .size { color: var(--lime); font-variant-numeric: tabular-nums; font-size: 0.85rem; margin-top: 0.3rem; }
+        .model-info p { color: var(--muted); font-size: 0.9rem; line-height: 1.6; margin-top: 0.6rem; }
+        .model-info ul { color: #cfe0d6; font-size: 0.86rem; margin: 0.7rem 0 0 1.1rem; line-height: 1.65; }
+        .model-info a { color: var(--lime); }
+        @media (max-width: 820px) { .models-layout { grid-template-columns: 1fr; } .model-stage { height: 58vh; } }
+      </style>
+
+      <h1 class="page-title reveal d1">The station in <strong>3D</strong></h1>
+      <p class="page-sub reveal d2">Turn and zoom around the three parts of the Smart Eco Station, modelled at real size from the cardboard build.</p>
+
+      <div class="models-tabs reveal d3" role="tablist" aria-label="3D models">
+        <button role="tab" aria-selected="true" data-model="station"><i class="fa-solid fa-recycle" aria-hidden="true"></i> Eco Station</button>
+        <button role="tab" aria-selected="false" data-model="solar"><i class="fa-solid fa-solar-panel" aria-hidden="true"></i> Solar station</button>
+        <button role="tab" aria-selected="false" data-model="weather"><i class="fa-solid fa-cloud-sun" aria-hidden="true"></i> Weather box</button>
+      </div>
+
+      <div class="models-layout reveal d4">
+        <div class="model-stage" id="modelStage">
+          <canvas id="modelCanvas" role="img" aria-label="Interactive 3D model"></canvas>
+          <div class="model-status" id="modelStatus">Loading 3D model...</div>
+          <div class="model-tools">
+            <button type="button" id="modelSpin" aria-pressed="true" aria-label="Auto-rotate"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
+            <button type="button" id="modelReset" aria-label="Reset view"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
+          </div>
+          <div class="model-hint">Drag to turn &middot; scroll or pinch to zoom &middot; right-drag to pan</div>
+        </div>
+        <aside class="card model-info" id="modelInfo" aria-live="polite"></aside>
+      </div>
+    </div>
+
     <div id="auth" class="page">
       <div id="authConfigNotice" class="auth-notice" style="display:none;">
         <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Firebase Auth isn't configured yet.
@@ -1565,6 +1613,132 @@
         c.style.setProperty('--my', (e.clientY - r.top) + 'px');
       });
     })();
+  </script>
+  <!-- 3D MODELS PAGE: three.js loads only when the Models tab is first opened -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+  <script type="module">
+    const MODELS = {
+      station: {
+        file: 'models/eco-station.glb', title: 'Smart Eco Station', size: 'About 300 × 300 × 150 mm, cardboard',
+        text: 'The main machine. Tap a card, drop an item onto the flap, and it is sorted into the WET or DRY bin, or sent to the metal tray.',
+        parts: ['ESP32 DevKit brain and ESP32-CAM on the roof', 'RC522 card reader and LCD 1 on the front', 'Cardboard flap on an MG996R servo, with moisture probe and metal sensor', '"Eyes" ultrasonic above the flap, one ultrasonic per bin', 'Two MG996R compactors with press plates', 'Metal side tray with an IR beam']
+      },
+      solar: {
+        file: 'models/solar-station.glb', title: 'Solar station', size: 'About 300 × 200 mm base, 6 V panel',
+        text: 'A small solar panel and its own LCD show how much power the sun (or a phone torch) is making. It runs on its own, not wired to the main station.',
+        parts: ['Small solar panel on a tilted stand', 'Arduino Uno reading the panel on A0', 'Five 1 kΩ resistors as the voltage divider', 'LCD 3 showing volts and SUN STRONG / GOOD / WEAK / DARK']
+      },
+      weather: {
+        file: 'models/weather-box.glb', title: 'Weather box', size: 'About 150 × 100 × 80 mm, cardboard',
+        text: 'Checks the air beside the station and shows GOOD, OK or BAD on its own screen after a 2-minute warm-up.',
+        parts: ['Arduino Uno inside', 'MQ-135 air quality sensor on top', 'LCD 2 on the front', 'Own USB power']
+      }
+    };
+
+    const page = document.getElementById('models');
+    const canvas = document.getElementById('modelCanvas');
+    const status = document.getElementById('modelStatus');
+    const info = document.getElementById('modelInfo');
+    const tabs = page.querySelectorAll('.models-tabs [role="tab"]');
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let viewer = null, current = 'station';
+
+    function showInfo(key) {
+      const m = MODELS[key];
+      info.innerHTML = '<h3>' + m.title + '</h3><div class="size">' + m.size + '</div><p>' + m.text + '</p><ul>' +
+        m.parts.map(p => '<li>' + p + '</li>').join('') + '</ul>';
+    }
+
+    async function makeViewer() {
+      const THREE = await import('three');
+      const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(35, 1, 1, 20000);
+      scene.add(new THREE.HemisphereLight(0xeef7f0, 0x0e2a22, 1.6));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(1, 2, 1.5); scene.add(sun);
+      const rim = new THREE.DirectionalLight(0xc6f35b, 0.6); rim.position.set(-2, 1, -1.5); scene.add(rim);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.autoRotate = !reduceMotion; controls.autoRotateSpeed = 1.2;
+      const loader = new GLTFLoader();
+      const cache = {};
+      let shown = null, home = null;
+
+      function resize() {
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return;
+        renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+      }
+      new ResizeObserver(resize).observe(canvas);
+
+      function frame(obj) {
+        const box = new THREE.Box3().setFromObject(obj);
+        const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        const r = size.length() / 2;
+        const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
+        home = { target: c.clone(), pos: c.clone().add(new THREE.Vector3(0.75, 0.55, 1).normalize().multiplyScalar(d)) };
+        camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
+        resetView();
+      }
+      function resetView() {
+        if (!home) return;
+        camera.position.copy(home.pos); controls.target.copy(home.target); controls.update();
+      }
+
+      async function show(key) {
+        status.textContent = 'Loading 3D model...'; status.style.display = '';
+        try {
+          if (!cache[key]) {
+            const gltf = await loader.loadAsync(MODELS[key].file);
+            cache[key] = gltf.scene;
+          }
+          if (key !== current) return;
+          if (shown) scene.remove(shown);
+          shown = cache[key]; scene.add(shown); frame(shown);
+          status.style.display = 'none';
+        } catch (e) {
+          status.textContent = 'This 3D model could not be loaded.';
+        }
+      }
+
+      renderer.setAnimationLoop(() => {
+        if (!page.classList.contains('active')) return;
+        controls.update(); renderer.render(scene, camera);
+      });
+      resize();
+      return { show, resetView, controls };
+    }
+
+    async function select(key) {
+      current = key;
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.model === key)));
+      showInfo(key);
+      try { viewer = viewer || await makeViewer(); viewer.show(key); }
+      catch (e) { status.textContent = '3D needs WebGL and an internet connection.'; }
+    }
+
+    tabs.forEach(t => t.addEventListener('click', () => select(t.dataset.model)));
+    document.getElementById('modelReset').addEventListener('click', () => viewer && viewer.resetView());
+    const spin = document.getElementById('modelSpin');
+    spin.setAttribute('aria-pressed', String(!reduceMotion));
+    spin.addEventListener('click', () => {
+      if (!viewer) return;
+      viewer.controls.autoRotate = !viewer.controls.autoRotate;
+      spin.setAttribute('aria-pressed', String(viewer.controls.autoRotate));
+    });
+
+    // Start loading the first time the Models page is opened.
+    showInfo(current);
+    new MutationObserver(() => {
+      if (page.classList.contains('active') && !viewer) select(current);
+    }).observe(page, { attributes: true, attributeFilter: ['class'] });
   </script>
 </body>
 </html>
