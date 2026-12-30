@@ -1,12 +1,12 @@
 # Smart Eco Station: Final Nationals Stack
 
-Written 22 Nov 2026, updated 12 Dec 2026 (servo-driven compactors with metal-gear servos, no load cell). This is the stack we build for nationals. Where an older file in the project says something different (an older 3D model, WIRING.md, the item-counting doc), **this document wins**. Section 18 lists those differences so nothing contradicts by surprise.
+Written 22 Nov 2026, updated 12 Dec 2026 (servo-driven compactors with metal-gear servos, no load cell) and 30 Dec 2026 (cardboard flap, weather box AQI only). The live list of decisions is the *Decisions log* in the EcoPulse project on Linear; if this file and the log disagree, the log wins. This is the stack we build for nationals. Where an older file in the project says something different (an older 3D model, WIRING.md, the item-counting doc), **this document wins**. Section 18 lists those differences so nothing contradicts by surprise.
 
 ---
 
 ## 1. The station in one paragraph
 
-A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A camera above the flap takes a photo, sends it to a vision AI hosted by Groq, and gets back how many items there are and whether they are wet or dry. A moisture sensor on the flap double-checks wet or dry and an inductive sensor in the flap checks for metal. An MG996R metal-gear servo tips the flap left (WET) or right (DRY). Metal goes by hand into a side tray, and points are given only if an IR beam sees it drop in. Each bin has a fill ultrasonic and its own **servo-driven compactor**: a second MG996R metal-gear servo swings a press plate down and squeezes the waste when the bin reaches 70%. Points go live to Firebase, the website and the Authority Portal. A separate Arduino Uno weather box shows temperature, humidity and air quality.
+A user taps their RFID card and puts up to 5 items on the cardboard flap. A camera above the flap takes a photo, sends it to a vision AI hosted by Groq, and gets back how many items there are and whether they are wet or dry. A moisture sensor on the flap double-checks wet or dry and an inductive sensor in the flap checks for metal. An MG996R metal-gear servo tips the flap left (WET) or right (DRY). Metal goes by hand into a side tray, and points are given only if an IR beam sees it drop in. Each bin has a fill ultrasonic and its own **servo-driven compactor**: a second MG996R metal-gear servo swings a press plate down and squeezes the waste when the bin reaches 70%. Points go live to Firebase, the website and the Authority Portal. A separate Arduino Uno weather box shows air quality (MQ-135, GOOD / OK / BAD).
 
 ---
 
@@ -18,7 +18,7 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 | 2 | RC522 RFID reader + cards (UIDs 1 to 3) | Identifies the user | ESP32 (SPI) |
 | 3 | 16x2 LCD with I2C backpack (LCD 1, address 0x27) | Messages, timers, points, fill levels | ESP32 (I2C) |
 | 4 | MG996R metal-gear servo (flap) | Tips the flap WET / DRY | ESP32 GPIO 13, power from the 5 V adapter |
-| 5 | Flap, 200 x 160 mm, 3 mm acrylic | Where waste is placed | On the flap servo's horn and axle |
+| 5 | Flap, 200 x 160 mm, double-layer cardboard covered with tape/plastic | Where waste is placed | On the flap servo's horn and axle |
 | 6 | HC-SR04 "eyes" (above the flap) | Sees that something was put down, and that the flap is empty again after a tip | ESP32 |
 | 7 | 2 x HC-SR04 bin-fill sensors | Fill % of WET and DRY bins; start and check the compactor | ESP32 |
 | 8 | Soil moisture sensor (on the flap) | Wet / dry check by touch | ESP32 |
@@ -97,12 +97,12 @@ A user taps their RFID card and puts up to 5 items on a clear acrylic flap. A ca
 ## 7. The flap, the MG996R servo and the sensors on the flap
 
 ### 7a. The flap
-- **3 mm clear acrylic, 200 x 160 mm.** Not printed. Acrylic is stiff, flat, easy to wipe, and the camera sees items well against it. Put a plain matte sheet (green or black card) under it or paint the underside so the camera gets a clean background.
-- Holes to drill: an **18 mm hole** for the inductive sensor, a cutout so the moisture probe forks sit flush with the top, and the axle holes. Drill acrylic slowly with a step drill and tape over the spot so it doesn't crack.
-- Weight: about 115 g of acrylic plus the sensors. Easy for the MG996R.
+- **Double-layer cardboard, 200 x 160 mm, covered with tape or plastic** (decided 4 Dec 2026; no acrylic at all). Glue the two layers with the corrugation crossed so it stays flat, and wrap it so it can be wiped. Use a plain matte colour on top (green or black) so the camera gets a clean background.
+- Holes to drill: an **18 mm hole** for the inductive sensor, a cutout so the moisture probe forks sit flush with the top, and the axle holes. Cut them with a sharp craft knife and tape the edges.
+- Weight: well under 100 g plus the sensors. Easy for the MG996R.
 
 ### 7b. MG996R metal-gear servo
-- **Why the change:** the SG90 is plastic-geared and weak (about 1.8 kg-cm). The MG996R gives roughly 9 to 11 kg-cm, so it can tip a heavier acrylic flap with a full batch on it.
+- **Why the change:** the SG90 is plastic-geared and weak (about 1.8 kg-cm). The MG996R gives roughly 9 to 11 kg-cm, so it can tip the flap with a full batch and the sensors on it.
 - **Power:** straight from the **5 V 5 A adapter**, not from the ESP32. It can pull over 2 A when it starts or stalls, which is exactly what caused brown-out resets with USB power before.
 - **Signal:** orange wire to GPIO 13. Brown to GND, red to the adapter's 5 V.
 - **1000 µF capacitor** across the servo's 5 V and GND, right at the plug (long leg to 5 V).
@@ -167,7 +167,7 @@ The 5 kg load cell and HX711 were removed from the build on 4 Dec 2026. The coun
 ### 10a. Inductive proximity sensor (LJ18A3-8-Z/BX-5V)
 - **What it is:** a sensor with a coil that makes a small magnetic field. Metal near its face changes the field and the output switches. It ignores paper, plastic and food.
 - **Buy the 5 V version.** The normal LJ18A3 needs 6 to 36 V and the station has no 12 V.
-- **Mounting:** in the 18 mm hole in the acrylic flap, face **flush** with the top surface, held by its two nuts on a printed clamp under the flap. Paint a ring around it: the "metal check spot".
+- **Mounting:** in the 18 mm hole in the cardboard flap, face **flush** with the top surface, held by its two nuts on a printed clamp under the flap. Paint a ring around it: the "metal check spot".
 - **Range:** rated 8 mm for steel. Aluminium cans are sensed at only about a third of that, so the can must sit right on the spot. That's why the face must be flush with nothing over it.
 - **Output:** NPN open collector (pulls low on metal). It goes to **GPIO 39** with a **10 kΩ pull-up to 3V3** (GPIO 39 has no internal pull-up). If your sensor's output reads 5 V when no metal is near, put it through the same 1 kΩ / 2.2 kΩ divider as the ultrasonic ECHO pins first.
 
@@ -198,7 +198,7 @@ The threaded-rod compactor from the 22 Nov version of this document is **not** b
 | Part | Qty per bin | What it does |
 |---|---|---|
 | MG996R metal-gear servo | 1 | Swings the plate. About 9 to 11 kg-cm. |
-| Press plate (3 mm acrylic, thick grey board or thin plywood) | 1 | Presses the waste. Slightly smaller than the bin opening so it never rubs the walls. |
+| Press plate (thick grey board, doubled cardboard or thin plywood) | 1 | Presses the waste. Slightly smaller than the bin opening so it never rubs the walls. |
 | Metal servo horn (round or cross) | 1 | Screwed to the plate with M2/M3 screws (plus glue) so the plate can't slip on the shaft. |
 | Servo mount | 1 | Holds the servo on the divider or back wall. Use a doubled-up card or printed bracket with screws, so the servo body can't twist when it pushes. |
 | 1000 µF capacitor | 1 | Across that servo's 5 V and GND, at its plug (long leg to 5 V). |
@@ -339,7 +339,9 @@ Points are saved to Firebase **once** at the end of the session.
 | Older file says | Final decision |
 |---|---|
 | Counting model / item-counting doc: load cell (1 kg or 5 kg) | **No load cell** (removed 4 Dec) |
-| Counting model: 3D-printed flap, SG90, batch limit 150 g | **3 mm acrylic flap, MG996R** |
+| Counting model: 3D-printed flap, SG90, batch limit 150 g | **Cardboard flap, MG996R** |
+| This document before 30 Dec, README: 3 mm acrylic flap | **Double-layer cardboard flap covered with tape/plastic, no acrylic** (decided 4 Dec) |
+| This document before 30 Dec: weather box shows temperature and humidity | **Weather box shows air quality only** (DHT22 removed, PR 32) |
 | Counting doc: Edge Impulse FOMO is the counter | **Groq vision is the main counter**, FOMO is the backup |
 | WIRING.md / COMPONENTS.md before 12 Dec: SG90 on computer USB | **MG996R metal-gear servos on the 5 V 5 A adapter**, common GND |
 | This document's 22 Nov version: threaded-rod compactors, gear motors, DRV8833, PCF8574, top switches | **Servo-driven compactors: one MG996R per bin swinging a press plate** (section 11) |
@@ -357,7 +359,7 @@ Points are saved to Firebase **once** at the end of the session.
 - LJ18A3-8-Z/BX **5 V** inductive sensor + one 10 kΩ resistor
 - IR break-beam pair (5 mm)
 - White LED ring for the camera
-- 3 mm acrylic sheet (flap, and the press plates if you use acrylic)
+- Thick cardboard / grey board for the flap and press plates, plus clear packing tape
 - 1000 µF capacitors (one per servo)
 - Already have (assumed): ESP32, ESP32-CAM, Uno, RC522 + cards, LCDs, HC-SR04s, moisture sensor, MQ-135, buzzer, solar panel
 
@@ -369,7 +371,7 @@ Strike off anything you already have.
 
 1. Weather box: case and decoration (the circuit already works).
 2. Station body, bins and side tray.
-3. Acrylic flap + flap MG996R; tip test with the 5 V 5 A adapter.
+3. Cardboard flap + flap MG996R; tip test with the 5 V 5 A adapter.
 4. Moisture, eyes, inductive, IR beam on the flap/tray.
 5. Servo compactors: mount, set `PARK` / `PRESS`, test each alone.
 6. ESP32-CAM in the lid; Groq scan test on its own.

@@ -10,19 +10,22 @@ waste, and the station sorts it into WET, DRY or METAL and adds points to your c
 | `certificates.js`, `vendor/jspdf.umd.min.js` | "My certificates" on the Rewards page and the PDF maker (jsPDF 4.2.1, MIT) |
 | `authority/authority.html` | PIN-protected Authority Portal: register / delete cards, adjust points, bin levels, live log (its own Vercel project) |
 | `NYRC 2627/` | Firmware README, wiring, components and Firebase rules |
-| `project-files/sketches/` | Arduino sketches: `EcoStation_Main` (ESP32) and the ESP32-CAM live feed |
+| `project-files/sketches/` | Arduino sketches: `EcoStation_Main` (ESP32), `EcoStation_Camera` (ESP32-CAM, Groq counting), `EcoStation_Solar_Station`, `EcoStation_Weather_Box` (Uno), plus `Backup_Camera/` testers |
 | `project-files/models/` | 3D models: `Cardboard_Station_3D` (whole station) and `Print_Ready_Parts` (ultrasonic bracket STL) |
 | `project-files/plans/` | Nationals plans (`FINAL_NATIONALS_STACK.md` is the latest) |
 | `project-files/wiring/`, `charts/`, `presentation/` | Wiring notes, poster charts, the deck |
 | `project-files/video/` | 2D explainer video (MP4) and its HTML Canvas source |
 
+## Where we track work
+Planning, issues and comments live in the **EcoPulse** project in Linear (Nova workspace). Its *Decisions log* is the source of truth when files disagree. Put the issue key in the branch name or PR title (for example `NOV-14: compactor angles`) so the PR links itself.
+
 ## Current stack
 ESP32 DevKit brain (computer USB) · RC522 RFID · 16x2 I2C LCD · ultrasonic "eyes" · moisture
 sensor decides wet/dry · ESP32-CAM (GC2145) live view, mainly for dry waste · MG996R metal-gear servo
-tipping a 3 mm acrylic flap · inductive metal sensor + side metal tray with IR drop check ·
+tipping a double-layer cardboard flap (taped, no acrylic) · inductive metal sensor + side metal tray with IR drop check ·
 2 bin-fill ultrasonics · 2 servo-driven compactors (one MG996R metal-gear servo per bin swings a
 press plate) · 5 V 5 A servo supply, common GND ·
-separate Arduino Uno weather box (MQ-135 air quality, LCD 2) · solar panel for display only.
+separate Arduino Uno weather box (analog MQ-135 air quality only, GOOD / OK / BAD, LCD 2) · solar panel for display only.
 
 No longer used: SG90 servo, load cell / HX711, bag splitter, threaded-rod compactor, rain sensor, solenoid,
 buttons, 12 V supply, perfboard.
