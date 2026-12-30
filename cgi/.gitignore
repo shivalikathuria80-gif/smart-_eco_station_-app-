@@ -1,0 +1,7 @@
+build_fx_*
+sim/
+film/
+test*/
+scene.blend*
+*.wav
+*.mp4

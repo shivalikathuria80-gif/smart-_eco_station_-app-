@@ -1,0 +1,33 @@
+# Smart Eco Station CGI film - shared timeline (frames at 24 fps)
+# Read by the C++ simulator, the C++ post pass, the C++ sound designer and the Blender scripts.
+fps=24
+frame_start=1
+frame_end=864
+# shot boundaries (first frame of each shot)
+shot_reveal=1
+shot_card=121
+shot_drop=217
+shot_compact=385
+shot_solar=481
+shot_weather=625
+shot_hero=721
+# shot 2: card tap
+card_tap=165
+# shot 3: x-ray reveal, drop, moisture scan, flap tilt
+xray_start=222
+xray_end=258
+drop_start=262
+scan_start=288
+scan_end=308
+flap_tilt_start=312
+flap_tilt_end=328
+flap_return_start=372
+flap_return_end=384
+flap_angle_deg=38
+slowmo=0.30
+# shot 4: compactor
+compact_start=405
+compact_hit=430
+compact_end=462
+# hero title
+title_rise=744
