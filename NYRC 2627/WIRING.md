@@ -254,16 +254,20 @@ runs on the Uno with the same pins.
 
 | From | To |
 |---|---|
-| Panel + | 30 kΩ resistor → **A0** → 7.5 kΩ resistor → GND |
+| Panel + | 1 kΩ → 1 kΩ → 1 kΩ → 1 kΩ (four in a row) → **A0** → 1 kΩ → GND |
 | Panel − | Nano GND |
 | (optional) 100 nF capacitor | A0 to GND |
 | LCD 3 VCC / GND | 5V / GND |
 | LCD 3 SDA / SCL | **A4 / A5** |
 | Nano power | its USB cable |
 
-- A ready "voltage sensor module" (red board, S + −) has these resistors inside: panel to its
-  screw terminals, **S → A0**, **− → GND**, leave + empty.
-- With 30 k / 7.5 k it can measure up to 25 V. **Never connect the panel straight to A0.**
+- Every resistor is **1 kΩ = brown-black-red-gold**. Five in total: four on the panel side
+  (`R1_OHMS 4000.0`), one from A0 to GND (`R2_OHMS 1000.0`).
+- With 4 k / 1 k it can measure up to 25 V. **Never connect the panel straight to A0.**
+- Only three 1 kΩ for the panel side? Set `R1_OHMS` to `3000.0` (range 20 V). Only two?
+  `2000.0` (range 15 V: fine for a 6 V or 9 V panel, not 12 V or more).
+- Using a ready "voltage sensor module" (red board, S + −) instead? It has 30 k / 7.5 k inside,
+  so set `R1_OHMS` to `30000.0` and `R2_OHMS` to `7500.0`. Panel to its screw terminals, **S → A0**, **− → GND**, leave + empty.
 - Set `PANEL_RATED_V` in the sketch to your panel's voltage (6 V is a guess).
 - Check it with a multimeter and set `CALIBRATION` if the LCD is off.
 

@@ -13,19 +13,24 @@
  *  The same code also runs on an Arduino Uno (same pins: A0, A4, A5).
  *
  *  ---- WIRING -----------------------------------------------------------------
- *   Panel +  -> R1 (30 k) -> A0 -> R2 (7.5 k) -> GND
+ *   Every resistor here is 1 k = brown-black-red-gold.
+ *   Panel +  -> 1 k -> 1 k -> 1 k -> 1 k -> A0 -> 1 k -> GND
+ *              (four 1 k in a row on the panel side = R1, 4 k;
+ *               one 1 k from A0 to GND = R2)
  *   Panel -  -> GND  (Nano GND)
  *   Optional: 100 nF capacitor from A0 to GND (steadier reading)
  *   LCD (I2C backpack):  VCC -> 5V,  GND -> GND,  SDA -> A4,  SCL -> A5
  *   Nano power: its USB cable
  *
- *   A ready "voltage sensor module" (the small red board with S, +, -) has
- *   exactly these resistors inside: panel to its VCC/GND screw terminals,
- *   S -> A0, - -> GND. Leave its + pin empty.
+ *   With 4 k / 1 k the Nano can measure up to 25 V, so a 6 V, 9 V, 12 V or
+ *   18 V panel is safe. Only three 1 k for the panel side? Set R1_OHMS to
+ *   3000.0 (range 20 V). Only two? 2000.0 (range 15 V, fine for 6 V or 9 V
+ *   panels, not for 12 V or more). NEVER connect the panel straight to A0
+ *   without the resistors: anything above 5 V on A0 damages the Nano.
  *
- *   With 30 k / 7.5 k the Nano can measure up to 25 V, so a 6 V, 9 V, 12 V or
- *   18 V panel is safe. NEVER connect the panel straight to A0 without the
- *   resistors: anything above 5 V on A0 damages the Nano.
+ *   Using a ready "voltage sensor module" (small red board with S, +, -)
+ *   instead? It has 30 k / 7.5 k inside: set R1_OHMS 30000.0, R2_OHMS 7500.0. Panel to its
+ *   VCC/GND screw terminals, S -> A0, - -> GND, leave its + pin empty.
  *   Different resistors? Change R1_OHMS and R2_OHMS below.
  *
  *  ---- CHECK IT ---------------------------------------------------------------
@@ -42,8 +47,8 @@
 #include <LiquidCrystal_I2C.h>
 
 // ---------------------------------------------------------------- SETTINGS --
-const float R1_OHMS       = 30000.0;   // panel + side
-const float R2_OHMS       = 7500.0;    // GND side
+const float R1_OHMS       = 4000.0;    // panel + side: four 1 k in series (red module: 30000.0)
+const float R2_OHMS       = 1000.0;    // GND side: one 1 k (red module: 7500.0)
 const float PANEL_RATED_V = 6.0;       // the voltage printed on your panel (open-circuit if given)
 const float CALIBRATION   = 1.000;     // multimeter / LCD, see "CHECK IT" above
 const bool  SERIAL_PLOT   = true;      // prints "Solar_V:5.84" every 0.5 s (Tools > Serial Plotter)
